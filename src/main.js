@@ -178,9 +178,9 @@ async function start() {
   canvas.addEventListener('webglcontextlost', e => e.preventDefault());
   window.psngNet = { net, set, pose, renderer, setMode, center, go: t => { glide = null; clock = time = t; shift.set(0, 0, 0); setMode('film'); blend = 1; },
     at: (p, t) => { glide = null; setMode('free'); vel.set(0, 0, 0); world.set(...p); look.setFromRotationMatrix(new THREE.Matrix4().lookAt(world, v.set(...t), camera.up)); },
-    renderAt: (p, t, timeSec, beatVal) => {
+    renderAt: (p, t, timeSec, beatVal, up) => {
       glide = null; frozen = true; setMode('free'); vel.set(0, 0, 0); spin.set(0, 0, 0);
-      world.set(...p); look.setFromRotationMatrix(new THREE.Matrix4().lookAt(world, v.set(...t), camera.up));
+      world.set(...p); look.setFromRotationMatrix(new THREE.Matrix4().lookAt(world, v.set(...t), up ? tp.set(...up) : camera.up));
       time = timeSec; u.uBeat.value = ((beatVal % 1) + 1) % 1;
       cell.set(Math.floor(world.x), Math.floor(world.y), Math.floor(world.z));
       camera.position.copy(world).sub(cell); camera.quaternion.copy(look);
