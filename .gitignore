@@ -1,0 +1,9 @@
+node_modules/
+.venv/
+.DS_Store
+checkpoints/
+.claude/
+.impeccable/
+HANDOFF.md
+clips/
+dist/

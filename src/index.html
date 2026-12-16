@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PSNG Net</title>
+<meta name="description" content="An endless, flyable 3D world grown from the PSNG logo.">
+<meta name="theme-color" content="#7a1f55">
+<style>/*CSS*/</style>
+</head>
+<body>
+<div id="loader" aria-hidden="true"><span class="ring"></span><span class="ring"></span><span class="ring"></span><span class="mark">PSNG</span></div>
+<canvas id="net" aria-label="An endless three-dimensional lattice of connected PSNG neurons. The camera flies through it."></canvas>
+<p id="fallback">This world needs WebGL, which this browser has switched off. Try a current version of Chrome, Safari or Firefox.</p>
+<p id="hint"><span class="keys">W A S D to fly, drag to look, Q E to roll, R F for up and down, Shift for speed</span><span class="touch">Drag to look, hold two fingers to fly</span><span class="tilt">Turn your phone to steer, hold a finger down to fly</span></p>
+<form id="panel" inert onsubmit="return false">
+  <div id="sliders">
+    <div class="row"><label>Speed<input type="range" name="speed" min="0" max="2.5" step=".01"></label><button type="button" class="reset" aria-label="Reset speed">Reset</button></div>
+    <div class="row tilt"><label>Phone tilt<input type="range" name="tilt" min="0" max="3" step=".01"></label><button type="button" class="reset" aria-label="Reset phone tilt">Reset</button></div>
+    <div class="row"><label>Pulse<input type="range" name="pulse" min="0" max="3" step=".01"></label><button type="button" class="reset" aria-label="Reset pulse">Reset</button></div>
+    <div class="row"><label>Breathing<input type="range" name="breath" min="0" max="2.5" step=".01"></label><button type="button" class="reset" aria-label="Reset breathing">Reset</button></div>
+    <div class="row"><label>Space twist<input type="range" name="twist" min="0" max="3" step=".01"></label><button type="button" class="reset" aria-label="Reset space twist">Reset</button></div>
+    <div class="row"><label>Strands<input type="range" name="strands" min="2" max="6" step="1"></label><button type="button" class="reset" aria-label="Reset strands">Reset</button></div>
+    <div class="row"><label>Winding<input type="range" name="wind" min="4" max="24" step="1"></label><button type="button" class="reset" aria-label="Reset winding">Reset</button></div>
+    <div class="row"><label>Helix width<input type="range" name="helix" min="0" max="2" step=".01"></label><button type="button" class="reset" aria-label="Reset helix width">Reset</button></div>
+    <div class="row"><label>Opening<input type="range" name="bow" min=".5" max="1.25" step=".01"></label><button type="button" class="reset" aria-label="Reset opening">Reset</button></div>
+  </div>
+  <button type="button" id="reset">Reset all</button>
+</form>
+<nav aria-label="Flight controls">
+  <button data-mode="film" aria-pressed="true">Cinematic</button>
+  <button data-mode="free" aria-pressed="false">Fly yourself</button>
+  <button id="center" type="button">Center</button>
+  <button id="tune" aria-expanded="false" aria-controls="panel">Shape</button>
+  <button id="full">Fullscreen</button>
+</nav>
+<script>/*JS*/</script>
+</body>
+</html>
