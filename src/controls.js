@@ -79,6 +79,7 @@ export class FlightInput {
     this.#win.addEventListener('keyup', this.#onKeyUp);
     this.#win.addEventListener('blur', this.#onBlur);
     this.#doc.addEventListener('visibilitychange', this.#onVisibilityChange);
+    this.#doc.addEventListener('focusin', this.#onFocusIn);
 
     this.#el.addEventListener('pointerdown', this.#onPointerDown);
     this.#el.addEventListener('pointermove', this.#onPointerMove);
@@ -134,10 +135,21 @@ export class FlightInput {
     this.#lookYaw = 0;
     this.#lookPitch = 0;
 
+    const now = performance.now();
+    let pointerActive = this.#getTouchPointers().length >= 2;
+    if (!pointerActive) {
+      for (const pointer of this.#pointers.values()) {
+        if (pointer.moved || (pointer.pointerType === 'touch' && now - pointer.startTime >= 220)) {
+          pointerActive = true;
+          break;
+        }
+      }
+    }
+
     const active =
       this.#hadInput ||
       this.#keys.size > 0 ||
-      this.#pointers.size > 0 ||
+      pointerActive ||
       this.#wheelImpulse !== 0 ||
       yaw !== 0 ||
       pitch !== 0;
@@ -163,6 +175,10 @@ export class FlightInput {
     };
   }
 
+  clear() {
+    this.#clearState();
+  }
+
   dispose() {
     if (this.#disposed) return;
     this.#disposed = true;
@@ -173,6 +189,7 @@ export class FlightInput {
     this.#win.removeEventListener('keyup', this.#onKeyUp);
     this.#win.removeEventListener('blur', this.#onBlur);
     this.#doc.removeEventListener('visibilitychange', this.#onVisibilityChange);
+    this.#doc.removeEventListener('focusin', this.#onFocusIn);
 
     this.#el.removeEventListener('pointerdown', this.#onPointerDown);
     this.#el.removeEventListener('pointermove', this.#onPointerMove);
@@ -272,6 +289,12 @@ export class FlightInput {
     }
   };
 
+  #onFocusIn = (event) => {
+    if (isIgnoredKeyTarget(event.target)) {
+      this.#clearState();
+    }
+  };
+
   #onPointerDown = (event) => {
     if (!this.#enabled) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
@@ -281,9 +304,12 @@ export class FlightInput {
     this.#pointers.set(event.pointerId, {
       x: event.clientX,
       y: event.clientY,
+      startX: event.clientX,
+      startY: event.clientY,
+      startTime: performance.now(),
+      moved: false,
       pointerType: event.pointerType,
     });
-    this.#hadInput = true;
 
     try {
       this.#el.setPointerCapture?.(event.pointerId);
@@ -293,6 +319,9 @@ export class FlightInput {
 
     if (event.pointerType === 'touch') {
       const touches = this.#getTouchPointers();
+      if (touches.length >= 2) {
+        this.#hadInput = true;
+      }
       if (prevTouchCount < 2 && touches.length === 2) {
         this.#pinchBaseDist = Math.max(
           Math.hypot(touches[1].x - touches[0].x, touches[1].y - touches[0].y),
@@ -314,16 +343,20 @@ export class FlightInput {
     pointer.x = event.clientX;
     pointer.y = event.clientY;
 
-    if (dx !== 0 || dy !== 0) {
-      this.#hadInput = true;
+    if (!pointer.moved && Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY) > 5) {
+      pointer.moved = true;
     }
 
     if (pointer.pointerType === 'touch') {
       const touches = this.#getTouchPointers();
       if (touches.length === 1) {
-        this.#lookYaw -= dx * LOOK_SENSITIVITY;
-        this.#lookPitch -= dy * LOOK_SENSITIVITY;
+        if (pointer.moved) {
+          this.#lookYaw -= dx * LOOK_SENSITIVITY;
+          this.#lookPitch -= dy * LOOK_SENSITIVITY;
+          this.#hadInput = true;
+        }
       } else if (touches.length >= 2) {
+        this.#hadInput = true;
         const dist = Math.hypot(
           touches[1].x - touches[0].x,
           touches[1].y - touches[0].y,
@@ -336,9 +369,10 @@ export class FlightInput {
           );
         }
       }
-    } else {
+    } else if (pointer.moved) {
       this.#lookYaw -= dx * LOOK_SENSITIVITY;
       this.#lookPitch -= dy * LOOK_SENSITIVITY;
+      this.#hadInput = true;
     }
   };
 

@@ -1,30 +1,79 @@
 // Palette sampled from the PSNG logo glow: orchid, coral, crimson, plum, ivory.
 export const common = /* glsl */`
 precision highp float;
-uniform float uTime, uTwist, uBend, uBreath, uFar, uDeep, uBeat, uGlow;
+uniform float uTime, uTwist, uBend, uBreath, uFar, uDeep, uBeat, uGlow, uColor, uHue, uSurge, uSurgeR, uPrism, uAether;
 const vec3 ORCHID = vec3(.86,.50,.80), CORAL = vec3(.98,.55,.50), CRIMSON = vec3(.91,.17,.36),
            PLUM = vec3(.25,.025,.21), IVORY = vec3(1.,.972,.945);
-vec3 plain(vec3 d){
+void stop(int i, out vec3 a, out vec3 b, out vec3 c, out vec3 dk, out vec3 dp, out vec3 gl){
+  if(i==0){      a=vec3(.38,.88,.66); b=vec3(.72,.96,.48); c=vec3(.12,.68,.38); dk=vec3(.02,.16,.11); dp=vec3(.06,.34,.20); gl=vec3(.62,1.,.74); }
+  else if(i==1){ a=vec3(.98,.86,.42); b=vec3(1.,.70,.30); c=vec3(.88,.54,.08); dk=vec3(.22,.11,.02); dp=vec3(.40,.23,.04); gl=vec3(1.,.92,.62); }
+  else if(i==2){ a=vec3(.96,.46,.56); b=vec3(1.,.54,.34); c=vec3(.88,.12,.24); dk=vec3(.22,.02,.08); dp=vec3(.44,.07,.14); gl=vec3(1.,.64,.56); }
+  else {         a=vec3(.44,.76,.98); b=vec3(.56,.58,1.); c=vec3(.16,.36,.92); dk=vec3(.03,.05,.24); dp=vec3(.09,.18,.46); gl=vec3(.64,.82,1.); }
+}
+void palette(float h, out vec3 cA, out vec3 cB, out vec3 cC, out vec3 cDark, out vec3 cDeep, out vec3 cGlow){
+  if(uColor<=0.){ cA=ORCHID; cB=CORAL; cC=CRIMSON; cDark=PLUM; cDeep=vec3(.46,.09,.23); cGlow=vec3(1.,.66,.62); return; }
+  float x = mod(h, 4.); int i0 = int(floor(x))%4; if(i0<0) i0 += 4; int i1 = (i0+1)%4;
+  float t = smoothstep(.12, .88, fract(x));
+  vec3 a0,b0,c0,dk0,dp0,gl0, a1,b1,c1,dk1,dp1,gl1;
+  stop(i0,a0,b0,c0,dk0,dp0,gl0); stop(i1,a1,b1,c1,dk1,dp1,gl1);
+  cA   =mix(ORCHID,           mix(a0,a1,t),   uColor);
+  cB   =mix(CORAL,            mix(b0,b1,t),   uColor);
+  cC   =mix(CRIMSON,          mix(c0,c1,t),   uColor);
+  cDark=mix(PLUM,             mix(dk0,dk1,t), uColor);
+  cDeep=mix(vec3(.46,.09,.23),mix(dp0,dp1,t), uColor);
+  cGlow=mix(vec3(1.,.66,.62), mix(gl0,gl1,t), uColor);
+}
+vec3 plain(vec3 d, float h){
+  vec3 cA,cB,cC,cDark,cDeep,cGlow; palette(h, cA,cB,cC,cDark,cDeep,cGlow);
   float side = d.x*.5+.5;
-  vec3 c = mix(ORCHID, CRIMSON, smoothstep(.1,.95,side));
-  c = mix(c, CORAL, .62*smoothstep(.1,.95,abs(d.y)));
+  vec3 c = mix(cA, cC, smoothstep(.1,.95,side));
+  c = mix(c, cB, .62*smoothstep(.1,.95,abs(d.y)));
   float folds = sin(d.x*3.1+d.z*2.3)*sin(d.y*2.7-d.z*1.9);
-  return mix(c, PLUM, .62+.20*folds);
+  return mix(c, cDark, .62+.20*folds);
 }
 float axial(vec3 d){ vec3 a = abs(d); return max(a.x,max(a.y,a.z)); }
 // what surfaces are lit by: every open corridor ends in a wide light, as in version one
 vec3 env(vec3 d){
-  vec3 c = mix(plain(d), vec3(1.,.66,.62), .80*smoothstep(.93,.998,axial(d)));
+  vec3 cA,cB,cC,cDark,cDeep,cGlow; palette(uHue, cA,cB,cC,cDark,cDeep,cGlow);
+  vec3 c = mix(plain(d, uHue), cGlow, .80*smoothstep(.93,.998,axial(d)));
   return mix(c, vec3(1.,.95,.90), smoothstep(.985,1.,axial(d)));
 }
 // what the eye sees: the corridors run on, a soft glow and a small light far down each one
 vec3 air(vec3 d){
-  vec3 c = mix(plain(d), vec3(1.,.66,.62), .55*smoothstep(.97,.9995,axial(d)));
-  return mix(c, vec3(1.,.95,.90), smoothstep(.9996,.99995,axial(d)));
+  float ax = axial(d), h = uHue + uColor*ax*.25;
+  vec3 cA,cB,cC,cDark,cDeep,cGlow; palette(h, cA,cB,cC,cDark,cDeep,cGlow);
+  vec3 c = mix(plain(d, h), cGlow, .55*smoothstep(.97,.9995,ax));
+  if(uPrism>0.) c = mix(c, .45+.40*cos(6.2832*(vec3(.0,.33,.67)+ax*1.2+uTime*.15)), uPrism*.28);
+  if(uAether>0.) c = mix(c, mix(vec3(.24,.08,.22), vec3(.98,.84,.58), ax*ax), uAether*.35);
+  return mix(c, vec3(1.,.95,.90), smoothstep(.9996,.99995,ax));
 }
 // One firing front per unit of w: a sharp head and a soft tail. It starts in a logo's centre, runs out
 // through its branches, along the arms, and sets off the next logo as it arrives.
 float spike(float w){ w = fract(w); return pow(smoothstep(.80,.965,w),1.6)*smoothstep(1.,.975,w); }
+float surge(float dist){ return uSurge*exp(-pow((dist-uSurgeR)/1.5, 2.)); }
+void partnerCol(float pid, out vec3 pA, out vec3 pB){
+  int p = int(floor(pid+.5));
+  if(p==0){       pA=vec3(.05,.68,.95); pB=vec3(1.,.58,.18); }
+  else if(p==1){  pA=vec3(.05,.92,1.);  pB=vec3(1.,.12,.90); }
+  else if(p==2){  pA=vec3(.88,.08,.22); pB=vec3(.30,.70,.64); }
+  else if(p==3){  pA=vec3(.95,.93,1.);  pB=vec3(.46,.24,.68); }
+  else if(p==4){  pA=vec3(1.,.82,.38);  pB=vec3(1.,.42,.45); }
+  else if(p==5){  pA=vec3(.14,.76,.48); pB=vec3(.08,.38,.42); }
+  else if(p==6){  pA=vec3(.88,.72,.40); pB=vec3(.06,.38,.22); }
+  else if(p==7){  pA=vec3(.28,.42,1.);  pB=vec3(1.,.14,.58); }
+  else if(p==8){  pA=vec3(.22,.84,1.);  pB=vec3(.78,.32,1.); }
+  else if(p==9){  pA=vec3(.32,.66,.90); pB=vec3(.52,.88,.66); }
+  else if(p==10){ pA=vec3(.18,.66,.60); pB=vec3(.64,.36,.92); }
+  else if(p==11){ pA=vec3(.94,.48,.72); pB=vec3(.98,.76,.86); }
+  else if(p==12){ pA=vec3(.98,.62,.46); pB=vec3(1.,.84,.62); }
+  else if(p==13){ pA=vec3(.84,.50,.92); pB=vec3(.98,.74,.96); }
+  else if(p==14){ pA=vec3(.46,.86,.74); pB=vec3(.82,.96,.90); }
+  else if(p==15){ pA=vec3(.95,.38,.54); pB=vec3(1.,.78,.70); }
+  else if(p==15){ pA=vec3(.95,.38,.54); pB=vec3(1.,.78,.70); }
+  else if(p==16){ pA=vec3(.96,.78,.48); pB=vec3(.72,.40,.84); }
+  else if(p==17){ pA=vec3(.42,.74,.96); pB=vec3(.74,.90,1.); }
+  else {          pA=vec3(.98,.48,.62); pB=vec3(1.,.76,.52); }
+}
 float haze(float dist){ return 1.-exp(-pow(dist/uFar*1.75,1.7)); }
 // Beyond the range only the corridors go on, and they clear up again: from the near haze at uFar to a much
 // slower one by twice that. The corridor you look down (k = 1) is clear from close by. fade thins without popping.
@@ -52,23 +101,26 @@ float relief(vec2 p, float ph){
 
 const lighting = /* glsl */`
 vec3 shade(vec3 n, vec3 vdir, float occ, float pulse, float dist){
+  vec3 cA,cB,cC,cDark,cDeep,cGlow; palette(uHue, cA,cB,cC,cDark,cDeep,cGlow);
   float key = dot(n, normalize(vec3(.35,.8,.45)))*.5+.5;
   float face = max(dot(n,-vdir),0.);
   float l = (.30+.42*key+.36*face)*occ;
-  vec3 shadow = mix(PLUM, env(n)*.62, .55);
-  vec3 c = mix(shadow, mix(CRIMSON,ORCHID,n.x*-.5+.5)*.9+.12, smoothstep(.08,.48,l));
+  vec3 shadow = mix(cDark, env(n)*.62, .55);
+  vec3 c = mix(shadow, mix(cC,cA,n.x*-.5+.5)*.9+.12, smoothstep(.08,.48,l));
   c = mix(c, IVORY, smoothstep(.36,.80,l));
   c += env(reflect(vdir,n))*pow(1.-face,3.)*.30;
-  c = mix(c, vec3(1.,.16,.38), min(pulse*1.5,1.)*.85);
+  c = mix(c, mix(vec3(1.,.16,.38), min(cC*1.18,1.), uColor), min(pulse*1.5,1.)*.85);
   c = mix(c, vec3(1.,.93,.80), smoothstep(.55,1.,pulse)*.9);
+  if(uPrism>0.) c = mix(c, .55+.45*cos(6.2832*(vec3(.0,.33,.67)+face*.6+uTime*.18)), uPrism*.38);
+  if(uAether>0.) c = mix(c, mix(vec3(1.,.82,.54), vec3(.98,.94,.86), face), uAether*.42);
   return mix(c, air(vdir), haze(dist));
 }`;
 
 export const neuronVert = common + vertexCommon + /* glsl */`
 in vec3 aNormal;
-out vec3 vN, vW; out vec2 vP; out float vPh, vFront;
+out vec3 vN, vW; out vec2 vP; out float vPh, vFront, vInk;
 void main(){
-  vec3 p = position; vP = p.xy; vPh = iData.y; vFront = aNormal.z;
+  vec3 p = position; vP = p.xy; vPh = iData.y; vFront = aNormal.z; vInk = iData.z;
   p.z += relief(p.xy, iData.y);
   vec3 n = normalize(aNormal + vec3(.40*p.xy*aNormal.z, 0.));
   vW = iPos + rot(iQuat, p*iData.x*breath(iData.y));
@@ -77,13 +129,19 @@ void main(){
 }`;
 export const neuronFrag = common + lighting + /* glsl */`
 uniform sampler2D uInk;
-in vec3 vN, vW; in vec2 vP; in float vPh, vFront; out vec4 o;
+in vec3 vN, vW; in vec2 vP; in float vPh, vFront, vInk; out vec4 o;
 void main(){
   vec3 d = vW-cameraPosition; float dist = length(d); d /= dist;
   float r = length(vP);
-  float pulse = spike(r*.8-uBeat+vPh)*smoothstep(.22,.45,r)*uGlow;
+  float pulse = min(1., spike(r*.8-uBeat+vPh)*smoothstep(.22,.45,r)*uGlow + surge(dist));
   vec3 c = shade(normalize(vN), d, mix(.80,1.06,smoothstep(.05,.6,r)), pulse, dist);
-  if(vFront>0. && r<.34){
+  if(vInk<0.){
+    vec3 pA, pB; partnerCol(floor(-vInk+.5)-1., pA, pB);
+    float tw = .60*(1.-smoothstep(.36,.98,r))*(1.-haze(dist));
+    vec3 pc = mix(pA, pB, smoothstep(.18,.86,r));
+    c = mix(c, c*(.35+.85*pc)+pc*.22, tw);
+  }
+  if(vFront>0. && r<.34 && vInk>.5){
     float ink = texture(uInk, vP/2.12+.5).r;
     c = mix(c, mix(vec3(.07,.01,.05), air(d), haze(dist)), ink);
   }
@@ -112,40 +170,48 @@ const fibre = /* glsl */`
 // The same ivory as in the logos. Between two logos a strand warms up, at its turning away it falls into shadow.
 vec3 fibre(vec3 n, vec3 d, float warm, float turn, float pulse, float dist, float h){
   vec3 c = shade(n, d, mix(.70,1.06,turn), 0., 0.); // a passing front lights the strand up to the logos' ivory
+  vec3 cA,cB,cC,cDark,cDeep,cGlow; palette(uHue + uColor*dist*.015, cA,cB,cC,cDark,cDeep,cGlow);
   float face = max(dot(n,-d),0.), rim = 1.-face, calm = 1.-min(pulse*1.2,1.), deep = smoothstep(.6,2.6,dist);
-  vec3 tint = mix(vec3(.98,.72,.73), vec3(.82,.20,.32), smoothstep(0.,.8,warm));
-  tint = mix(tint, vec3(.46,.09,.23), deep*.85);
-  c *= mix(vec3(1.), tint*mix(vec3(.60,.30,.46), vec3(1.), smoothstep(0.,.65,turn)), calm);
-  c *= mix(vec3(1.), vec3(.62,.30,.50), rim*rim*calm);
+  vec3 warmA = mix(vec3(.98,.72,.73), mix(cB, vec3(1.), .45), uColor);
+  vec3 warmB = mix(vec3(.82,.20,.32), cC, uColor);
+  vec3 tint = mix(warmA, warmB, smoothstep(0.,.8,warm));
+  tint = mix(tint, cDeep, deep*.85);
+  vec3 sh = mix(vec3(.60,.30,.46), mix(cDark*1.8+.10, vec3(.6), .25), uColor);
+  vec3 rimC = mix(vec3(.62,.30,.50), mix(cDark*1.8+.12, cA, .35), uColor);
+  c *= mix(vec3(1.), tint*mix(sh, vec3(1.), smoothstep(0.,.65,turn)), calm);
+  c *= mix(vec3(1.), rimC, rim*rim*calm);
   return mix(c, air(d), h);
 }`;
 export const helixVert = common + vertexCommon + helix + /* glsl */`
-out vec3 vN, vW; out float vWarm, vTurn, vPulse, vFar, vOwn;
+out vec3 vN, vW; out float vWarm, vTurn, vPulse, vFar, vOwn, vTunnel;
 void main(){
   vFar = iData.z; // 1 near, -fade for the far corridor rings
-  vOwn = own(iPos, rot(iQuat, vec3(0.,0.,1.)));
+  vec3 axis = rot(iQuat, vec3(0.,0.,1.)), toEye = cameraPosition-iPos;
+  float distC = max(length(toEye), 1e-4), lat = length(toEye-axis*dot(toEye,axis)), align = abs(dot(axis, toEye/distC));
+  vOwn = 1.-smoothstep(.45,1.,lat);
+  vTunnel = max(vOwn, smoothstep(.60,.86,align)*(1.-smoothstep(4.5,7.0,lat)));
   float a = position.x*TAU, b = position.y*TAU, strand = position.z/uStrands, m = merge(iPos, vOwn);
   float f = winding(a,strand), w = uHelix*(1.-m), R = iData.x;
   vec3 er = vec3(cos(a),sin(a),0.), ea = vec3(-sin(a),cos(a),0.), ez = vec3(0.,0.,1.);
   vec3 off = er*cos(f)+ez*sin(f);
   vec3 p = er*R+off*w, t = normalize(ea*(R+cos(f)*w)+(ez*cos(f)-er*sin(f))*w*uWind);
   vec3 n1 = normalize(cross(t,ez)), n = n1*cos(b)+cross(n1,t)*sin(b);
-  vec3 c = iPos+rot(iQuat,p); float dist = distance(c,cameraPosition);
-  vPulse = beat(a,iData.y)*(1.-m);
-  vW = c+rot(iQuat,n)*max(girth(a,m)*(1.+.40*vPulse), dist*uPx*mix(.40,.75,vOwn)); vN = rot(iQuat,n);
+  vec3 c = iPos+rot(iQuat,p); float dist = distance(c,cameraPosition), sg = surge(dist);
+  vPulse = min(1., beat(a,iData.y)*(1.-m) + sg);
+  vW = c+rot(iQuat,n)*max(girth(a,m)*(1.+.40*vPulse+.35*sg), dist*uPx*mix(.40,.72,vTunnel)); vN = rot(iQuat,n);
   vWarm = .5+.5*cos(a*4.); vTurn = mix(dot(rot(iQuat,off), normalize(cameraPosition-c))*.5+.5, .5, m);
   gl_Position = project(vW);
 }`;
 export const helixFrag = common + lighting + fibre + /* glsl */`
-in vec3 vN, vW; in float vWarm, vTurn, vPulse, vFar, vOwn; out vec4 o;
+in vec3 vN, vW; in float vWarm, vTurn, vPulse, vFar, vOwn, vTunnel; out vec4 o;
 void main(){
   vec3 d = vW-cameraPosition; float dist = length(d); d /= dist;
-  o = vec4(fibre(normalize(vN), d, vWarm, vTurn, vPulse, dist, ringHaze(dist, vOwn, vFar<0. ? -vFar : 1.)),1.);
+  o = vec4(fibre(normalize(vN), d, vWarm, vTurn, vPulse, dist, ringHaze(dist, vTunnel, vFar<0. ? -vFar : 1.)),1.);
 }`;
 
 export const armVert = common + helix + /* glsl */`
 in vec4 iA, iD, iC, iR, iS; // see arms.js
-out vec3 vN, vW; out float vU, vPulse, vWarm, vTurn;
+out vec3 vN, vW; out float vU, vPulse, vWarm, vTurn, vPid;
 const float LAND = .8;
 vec4 project(vec3 w){
   vec4 v = viewMatrix*vec4(w,1.);
@@ -174,14 +240,15 @@ void main(){
   float u = position.x, a = angleAt(u), join = smoothstep(.25,.62,u);
   vec3 p = along(u), t = normalize(along(u+.006)-along(u-.006));
   vec3 v = cameraPosition-p; float dist = length(v); v /= dist;
+  float rawW = iS.w; vPid = rawW>=1. ? floor(rawW)-1. : -1.; float fade = rawW>=1. ? fract(rawW)/.98 : abs(rawW);
   // the front that leaves the logo fades into the one that travels around the ring
-  vPulse = mix(spike(iD.w+u*iS.y-uBeat)*uGlow, beat(a,iS.z)*(1.-m), join);
+  vPulse = min(1., mix(spike(iD.w+u*iS.y-uBeat)*uGlow, beat(a,iS.z)*(1.-m), join) + surge(dist));
   // exactly the branch at first, exactly the strand at last, and an even taper in between
   float r = mix(iA.w, girth(a,m), smoothstep(0.,LAND,u));
   r *= mix(1., iS.x, smoothstep(.0,.10,u)); // a branch that forks shares its width
   r *= mix(1.,.5,smoothstep(.72,1.,u));    // and it ends hidden inside the strand
   r *= 1.+.40*vPulse;
-  r = max(r, dist*uPx*.40)*abs(iS.w)*smoothstep(0.,.12,iS.x);
+  r = max(r, dist*uPx*.40)*fade*smoothstep(0.,.12,iS.x);
   vec3 n = cross(t,v); float nl = length(n); n = nl>1e-4 ? n/nl : vec3(0.,1.,0.);
   float b = position.y*1.5708; vec3 f = cross(n,t); if(dot(f,v)<0.) f = -f;
   vN = n*sin(b)+f*cos(b); vW = p+vN*r;
@@ -190,38 +257,79 @@ void main(){
   gl_Position = project(vW);
 }`;
 export const armFrag = common + lighting + fibre + /* glsl */`
-in vec3 vN, vW; in float vU, vPulse, vWarm, vTurn; out vec4 o;
+in vec3 vN, vW; in float vU, vPulse, vWarm, vTurn, vPid; out vec4 o;
 void main(){
   vec3 d = vW-cameraPosition; float dist = length(d); d /= dist;
   vec3 n = normalize(vN), c = shade(n, d, 1.06, vPulse, dist);
-  o = vec4(mix(c, fibre(n, d, vWarm, vTurn, vPulse, dist, haze(dist)), smoothstep(.05,.62,vU)),1.);
+  vec3 f = mix(c, fibre(n, d, vWarm, vTurn, vPulse, dist, haze(dist)), smoothstep(.05,.62,vU));
+  if(vPid>=0.){
+    vec3 pA, pB; partnerCol(vPid, pA, pB);
+    float tw = .55*(1.-smoothstep(.05,.78,vU))*(1.-haze(dist));
+    vec3 pc = mix(pA, pB, vU);
+    f = mix(f, f*(.35+.85*pc)+pc*.18, tw);
+  }
+  o = vec4(f,1.);
 }`;
 
 // Glow and lettering ring behind each neuron, drawn back to front.
 export const haloVert = common + vertexCommon + /* glsl */`
-out vec2 vP; out vec3 vW; out float vFade;
+out vec2 vP; out vec3 vW; out float vFade, vPid;
 void main(){
-  vec3 p = position; vP = p.xy; vFade = iData.z;
+  vec3 p = position; vP = p.xy;
+  vPid = iData.z<-.5 ? floor(-iData.z)-1. : -1.;
+  vFade = iData.z<-.5 ? fract(-iData.z)/.98 : iData.z;
   p.z += relief(p.xy, iData.y)-.05;
   vW = iPos + rot(iQuat, p*iData.x*breath(iData.y));
   gl_Position = project(vW);
 }`;
 export const haloFrag = common + /* glsl */`
 uniform sampler2D uInk;
-in vec2 vP; in vec3 vW; in float vFade; out vec4 o;
+in vec2 vP; in vec3 vW; in float vFade, vPid; out vec4 o;
 void main(){
+  vec3 cA,cB,cC,cDark,cDeep,cGlow; palette(uHue, cA,cB,cC,cDark,cDeep,cGlow);
+  if(vPid>=0.){ vec3 pA,pB; partnerCol(vPid, pA, pB); cA=mix(cA,pA,.72); cC=mix(cC,pB,.72); cB=mix(cB,mix(pA,pB,.5),.55); }
   float r = length(vP), dist = length(vW-cameraPosition);
   float near = smoothstep(.12,.3,dist);
-  vec3 g = mix(ORCHID*.96, CRIMSON, smoothstep(-.65,.6,vP.x));
-  g = mix(g, CORAL, .75*smoothstep(.15,.85,abs(vP.y)));
-  g = mix(PLUM*1.6, g, smoothstep(.05,.62,r));
+  vec3 g = mix(cA*.96, cC, smoothstep(-.65,.6,vP.x));
+  g = mix(g, cB, .75*smoothstep(.15,.85,abs(vP.y)));
+  g = mix(cDark*1.6, g, smoothstep(.05,.62,r));
   float a = .90*(1.-smoothstep(.45,1.05,r));
-  float ink = r>.8 ? texture(uInk, vP/2.12+.5).r : 0.;
+  float ink = vPid<0. && r>.8 ? texture(uInk, vP/2.12+.5).r : 0.;
   // a thin bright bed keeps the dark lettering legible over busy depth
-  float bed = smoothstep(.80,.93,r)*(1.-smoothstep(.99,1.06,r));
+  float bed = vPid<0. ? smoothstep(.80,.93,r)*(1.-smoothstep(.99,1.06,r)) : 0.;
   g = mix(g, vec3(1.,.83,.84), bed*.85); a = max(a, bed*.50*smoothstep(3.,1.2,dist));
   g = mix(g, vec3(.10,.015,.07), ink); a = max(a, ink);
   o = vec4(g, a*vFade*near);
+}`;
+
+// Partner & team emblems with feathered outer motifs sitting organically over neuron hubs.
+export const badgeVert = common + vertexCommon + /* glsl */`
+in vec3 aNormal;
+out vec3 vN, vW; out vec2 vP; out float vPh, vSlot;
+void main(){
+  vec3 p = position; vP = p.xy; vPh = iData.y; vSlot = iData.z;
+  p.z += relief(p.xy, iData.y);
+  vW = iPos + rot(iQuat, p*iData.x*breath(iData.y));
+  vN = rot(iQuat, aNormal);
+  gl_Position = project(vW);
+}`;
+export const badgeFrag = common + lighting + /* glsl */`
+uniform sampler2D uPartners;
+in vec3 vN, vW; in vec2 vP; in float vPh, vSlot; out vec4 o;
+void main(){
+  float r = length(vP)/.84; if(r>1.) discard;
+  float idx = floor(vSlot+.5), col = mod(idx, 4.), row = floor(idx/4.);
+  vec2 luv = clamp(vP/1.68+.5, .005, .995);
+  vec2 uv = vec2((col+luv.x)/4., (2.-row+luv.y)/3.);
+  vec4 tex = texture(uPartners, uv); if(tex.a<.01) discard;
+  vec3 d = vW-cameraPosition; float dist = length(d); d /= dist; vec3 n = normalize(vN);
+  float key = dot(n, normalize(vec3(.35,.8,.45)))*.5+.5, face = max(dot(n,-d),0.);
+  vec3 lit = tex.rgb*(.78+.16*key+.14*face);
+  lit += env(reflect(d,n))*pow(1.-face,3.)*.24;
+  float pulse = min(1., smoothstep(.55,.96,r)*spike(r*.8-uBeat+vPh)*uGlow + surge(dist));
+  lit = mix(lit, vec3(1.,.93,.80), pulse*.82);
+  float fade = 1.-smoothstep(uFar*.78, uFar, dist);
+  o = vec4(mix(lit, air(d), haze(dist)), tex.a*fade);
 }`;
 
 export const skyVert = /* glsl */`

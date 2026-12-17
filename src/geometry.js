@@ -40,3 +40,38 @@ export function haloGeometry() {
   g.deleteAttribute('uv'); g.deleteAttribute('normal');
   return g;
 }
+
+/** Smooth 3D domed medallion + tapered outer motif skirt so partner & team emblems integrate with neuron branches. */
+export function badgeGeometry() {
+  const R = .84, RC = .52, h = .08, z0 = .25, segs = 48, rings = 8;
+  const pos = [0, 0, z0 + h], nor = [0, 0, 1], index = [];
+  for (let i = 1; i <= rings; i++) {
+    const r = R * i / rings;
+    let z, kr;
+    if (r <= RC) {
+      const u = r / RC;
+      z = z0 + h * (1 - u * u);
+      kr = 2 * h / (RC * RC);
+    } else {
+      const s = (r - RC) / (R - RC);
+      z = z0 - .19 * s * s * (3 - 2 * s);
+      kr = (.19 * 6 * s * (1 - s) / (R - RC)) / r;
+    }
+    for (let j = 0; j < segs; j++) {
+      const th = j / segs * Math.PI * 2, x = r * Math.cos(th), y = r * Math.sin(th);
+      const nx = kr * x, ny = kr * y, nl = Math.hypot(nx, ny, 1);
+      pos.push(x, y, z); nor.push(nx / nl, ny / nl, 1 / nl);
+    }
+  }
+  const idx = (i, j) => 1 + (i - 1) * segs + (j % segs);
+  for (let j = 0; j < segs; j++) index.push(0, idx(1, j), idx(1, j + 1));
+  for (let i = 1; i < rings; i++) for (let j = 0; j < segs; j++) {
+    const a = idx(i, j), b = idx(i, j + 1), c = idx(i + 1, j), d = idx(i + 1, j + 1);
+    index.push(a, c, d, a, d, b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('aNormal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setIndex(index);
+  return g;
+}

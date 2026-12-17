@@ -7,3 +7,6 @@ checkpoints/
 HANDOFF.md
 clips/
 dist/
+src/generated/team.webp
+src/generated/team.json
+tools/team.py

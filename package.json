@@ -1,1 +1,1 @@
-{"name":"psng-net","private":true,"version":"0.1.0","type":"module","scripts":{"build":"node tools/build.mjs","dev":"node tools/build.mjs --serve"},"dependencies":{"@fontsource/bebas-neue":"^5.3.1","esbuild":"^0.28.2","three":"^0.187.0"}}
+{"name":"psng-net","private":true,"version":"0.1.0","type":"module","scripts":{"build":"node tools/build.mjs","build:team":"node tools/build.mjs --team","dev":"node tools/build.mjs --serve"},"dependencies":{"@fontsource/bebas-neue":"^5.3.1","esbuild":"^0.28.2","three":"^0.187.0"}}

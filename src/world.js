@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as S from './shaders.js';
-import { neuronLods, helixGeometry, haloGeometry } from './geometry.js';
+import { neuronLods, helixGeometry, haloGeometry, badgeGeometry } from './geometry.js';
 import { NODE, EDGE, PORTAL, HELIX, LAND, armGeometry, ArmBatch, nearestArm, landing, P } from './arms.js';
 
 const BIG = .255, SMALL = .115;       // emblem radii, in lattice cells
@@ -10,7 +10,7 @@ const smooth = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 const RAND = Float32Array.from({ length: 997 }, (_, i) => { const s = Math.sin(i * 127.1 + 3.7) * 43758.5453; return s - Math.floor(s); });
 // beyond the range: corridors this close to the eye go on, out to END cells, every ring up to THIN cells,
 // then fewer and fewer (every 2nd, 4th, 8th ... by world index), so far rings stay apart on screen
-const WIDE = 2.6, END = 120, THIN = 12;
+const WIDE = 6.5, END = 120, THIN = 12;
 const reach = d => d < 8 ? d : 8 + 6 * Math.tanh((d - 8) / 6); // as in shaders.js
 const level = n => n === 0 ? 31 : 31 - Math.clz32(n & -n);        // how many times n halves evenly
 const AXES = [                       // rotate local +z onto x, y, z
@@ -46,11 +46,14 @@ class Batch {
 }
 
 export class Net {
-  constructor({ neuronB64, neuronMeta, ink, range = 8 }) {
-    this.scene = new THREE.Scene(); this.range = range;
+  constructor({ neuronB64, neuronMeta, ink, partners, team = null, range = 8 }) {
+    this.scene = new THREE.Scene(); this.range = range; this.mode = 'native';
+    this.partnersTex = partners; this.teamTex = team;
     this.uniforms = {
       uTime: { value: 0 }, uTwist: { value: 0 }, uBend: { value: 0 }, uBreath: { value: 1 }, uFar: { value: range }, uDeep: { value: 55 },
-      uHelix: { value: HELIX }, uStrands: { value: 3 }, uWind: { value: 12 }, uBeat: { value: 0 }, uGlow: { value: 1 }, uPx: { value: .001 }, uInk: { value: ink }, uInv: { value: new THREE.Matrix4() }, uRot: { value: new THREE.Matrix4() },
+      uHelix: { value: HELIX }, uStrands: { value: 3 }, uWind: { value: 12 }, uBeat: { value: 0 }, uGlow: { value: 1 }, uPx: { value: .001 },
+      uColor: { value: 0 }, uHue: { value: 0 }, uSurge: { value: 0 }, uSurgeR: { value: 0 }, uPrism: { value: 0 }, uAether: { value: 0 },
+      uInk: { value: ink }, uPartners: { value: partners }, uInv: { value: new THREE.Matrix4() }, uRot: { value: new THREE.Matrix4() },
     };
     const mat = (vertexShader, fragmentShader, extra) =>
       new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.uniforms, vertexShader, fragmentShader, ...extra });
@@ -73,19 +76,20 @@ export class Net {
       new Batch(helixGeometry({ seg: 360, sides: 8, strands: MAX }), helix, 120, 0),
       new Batch(helixGeometry({ seg: 240, sides: 4, strands: MAX }), helix, 500, 0),
       new Batch(helixGeometry({ seg: 144, sides: 3, strands: MAX }), helix, 2500, 0),
-      new Batch(helixGeometry({ seg: 28, sides: 3, strands: 1 }), helix, 9000, 0),
+      new Batch(helixGeometry({ seg: 48, sides: 3, strands: 1 }), helix, 9000, 0),
     ];
     this.branches = neuronMeta.arms.map(([x, y, dx, dy, r], k) => { const l = Math.hypot(x, y); return { x, y, dx, dy, r, l, slope: -.4 * (x * dx + y * dy), k }; });
     this.grow = neuronMeta.lods.map(l => l.grow); this.bow = 1;
     // where every logo stands and faces this frame, looked up by half-cell position
     this.side = 4 * (range + 3) + 1; this.stamp = new Int32Array(this.side ** 3); this.frames = new Float64Array(this.side ** 3 * 13);
     this.tick = 0; this.row = new Float32Array(20); this.weights = new Float32Array(NODE.length);
-    this.halos = new Batch(haloGeometry(), halo, 900, 2);
-    this.far = new Batch(helixGeometry({ seg: 48, sides: 3, strands: 1 }), helix, 6000, 0);
-    this.batches = [...this.neurons, ...this.rings, this.far, ...this.arms, this.halos];
+    this.halos = new Batch(haloGeometry(), halo, 900, 1);
+    this.badges = new Batch(badgeGeometry(), mat(S.badgeVert, S.badgeFrag, { transparent: true, depthWrite: false }), 1500, 2);
+    this.far = new Batch(helixGeometry({ seg: 48, sides: 3, strands: 1 }), helix, 12000, 0);
+    this.batches = [...this.neurons, this.badges, ...this.rings, this.far, ...this.arms, this.halos];
     for (const b of this.batches) this.scene.add(b.mesh);
 
-    this.eye = new THREE.Vector3(); this.offsets = [];
+    this.eye = new THREE.Vector3(); this.offsets = []; this._pickV = new THREE.Vector3();
     this.cell = new THREE.Vector3(); this.up = new THREE.Vector3(0, 1, 0); this.time = 0; // free flight may ask before the first update
     const R = range + 2; // the eye can stand up to 1.7 off the home node
     for (let x = -R; x <= R; x++) for (let y = -R; y <= R; y++) for (let z = -R; z <= R; z++)
@@ -115,12 +119,23 @@ export class Net {
     const ph = this.#phase(x, y, z);
     return PORTAL * this.bow * (1 + this.uniforms.uBreath.value * .018 * Math.sin(this.time * .85 - ph * 6.2832));
   }
+  #nodeInfo(wi, wj, wk) {
+    if (this.mode === 'partners') {
+      const s = mod(wi + wj * 3 + wk * 5, 13);
+      return s >= 2 ? { pid: s - 2, slot: s - 2 } : { pid: -1, slot: -1 };
+    }
+    if (this.mode === 'team' && this.teamTex) {
+      const s = mod(wi + wj * 3 + wk * 5, 10);
+      return s >= 2 ? { pid: 11 + (s - 2), slot: s - 2 } : { pid: -1, slot: -1 };
+    }
+    return { pid: -1, slot: -1 };
+  }
   /**
    * Lets the long branches of the logo at half-cell X, Y, Z run on into the openings around it. Where a branch
    * ends up follows from its direction alone: it shares itself out over the landings ahead, so as the logo turns
    * one fork thins away while another grows, and nothing ever jumps or comes loose.
    */
-  #branch(X, Y, Z, spots, lod, near, far, D) {
+  #branch(X, Y, Z, spots, lod, near, far, D, pid = -1) {
     const o = this.#logo(X, Y, Z), F = this.frames, g = this.row, s = F[o + 9], ph = F[o + 10], d = F[o + 11], x = X / 2, y = Y / 2, z = Z / 2, e = this.eye;
     const wx = X + 2 * this.cell.x, wy = Y + 2 * this.cell.y, wz = Z + 2 * this.cell.z;
     const big = spots === NODE, salt = mod(wx * 73 + wy * 151 + wz * 283, 997), wave = this.uniforms.uBreath.value * .05, W = this.weights, nb = this.branches.length, strands = this.uniforms.uStrands.value;
@@ -138,7 +153,7 @@ export class Net {
         g[c] = (c ? c === 1 ? y : z : x) + (F[o + c] * b.x + F[o + 3 + c] * b.y + F[o + 6 + c] * w) * s;
         g[4 + c] = (F[o + c] * b.dx + F[o + 3 + c] * b.dy + F[o + 6 + c] * b.slope) / dl;
       }
-      g[3] = (b.r + this.grow[lod]) * s; g[7] = b.l * .8 + ph; g[17] = big ? 1.35 : 1.1; g[19] = big ? fade : -fade;
+      g[3] = (b.r + this.grow[lod]) * s; g[7] = b.l * .8 + ph; g[17] = big ? 1.35 : 1.1; g[19] = big ? (pid >= 0 ? (pid + 1) + Math.min(.979, fade * .98) : fade) : -fade;
       for (let n = 0; n < spots.length; n++) {
         const share = smooth(W[n], best - .15, best - .02); if (share < .03) continue;
         const t = spots[n], cx = x + t.off[0], cy = y + t.off[1], cz = z + t.off[2], a = t.axis;
@@ -173,15 +188,15 @@ export class Net {
     const e = [this.eye.x, this.eye.y, this.eye.z], c = [this.cell.x, this.cell.y, this.cell.z], R = this.range, b = this.far, p = [0, 0, 0];
     for (let a = 0; a < 3; a++) {
       const b1 = (a + 1) % 3, b2 = (a + 2) % 3;
-      for (let i = -3; i < 3; i++) for (let j = -3; j < 3; j++) {
-        const lat = Math.hypot(i + .5 - e[b1], j + .5 - e[b2]), side = 1 - smooth(lat, WIDE - 1, WIDE);
+      for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
+        const lat = Math.hypot(i + .5 - e[b1], j + .5 - e[b2]), side = 1 - smooth(lat, 5.0, WIDE);
         if (side <= 0) continue;
         p[b1] = i + .5; p[b2] = j + .5;
-        const skip = Math.sqrt(Math.max(R * R - lat * lat, 0));
+        const skip = Math.sqrt(Math.max(R * R - lat * lat, 0)), thin = lat < 3 ? THIN : 9;
         for (const s of [-1, 1]) for (let t = Math.max(1, Math.floor(skip)); t <= END; t++) {
           const n = s > 0 ? Math.floor(e[a]) + t : Math.ceil(e[a]) - t, along = n - e[a], d = Math.hypot(along, lat);
           if (d < R || d > END) continue;
-          const keep = 1 - smooth(2 * Math.log2(d / THIN), level(n + c[a]), level(n + c[a]) + 1);
+          const keep = 1 - smooth(2 * Math.log2(d / thin), level(n + c[a]), level(n + c[a]) + 1);
           const fade = side * keep * (1 - smooth(d, END * .7, END));
           if (fade < .02) continue;
           p[a] = n;
@@ -208,6 +223,7 @@ export class Net {
       return across * cosH - along * sinH < r + bend * along * reach(Math.abs(along));
     };
     for (const b of this.batches) b.n = 0;
+    this.uniforms.uPartners.value = this.mode === 'team' && this.teamTex ? this.teamTex : this.partnersTex;
     for (const b of this.rings.slice(0, 3)) { const per = b.mesh.geometry.index.count / MAX, n = this.uniforms.uStrands.value; b.mesh.geometry.setDrawRange(0, per * n); b.tris = per * n / 3; }
     this.tick++; this.time = time; this.eye.copy(e); this.up = up; this.cell = cell;
     this.uniforms.uPx.value = 2 * tanV / innerHeight;
@@ -217,18 +233,23 @@ export class Net {
       dir.set(e.x - x, e.y - y, e.z - z); m.lookAt(dir, zero, up); q.setFromRotationMatrix(m);
       return aware < 1 ? q.slerpQuaternions(home, q, aware) : q;
     };
-    const halos = [], R = this.range, D = Math.min(1, .28 + R * .09); // a shorter view also means simpler shapes
+    const halos = [], badges = [], R = this.range, D = Math.min(1, .28 + R * .09); // a shorter view also means simpler shapes
     const fine = d => d < .85 * D ? 0 : d < 1.75 * D ? 1 : d < 3.6 * D ? 2 : 3;
     for (const [x, y, z] of this.offsets) {
       const d = Math.hypot(x - e.x, y - e.y, z - e.z);
       if (d > R) continue;
       const phase = this.#phase(x, y, z);
+      const { pid, slot } = this.#nodeInfo(x + cell.x, y + cell.y, z + cell.z);
       if (seen(x, y, z, .3)) {
         face(x, y, z);
-        this.neurons[fine(d)].add(x, y, z, q, BIG, phase, 1);
-        if (d < 5) halos.push([d, x, y, z, q.clone(), BIG, phase, 1 - THREE.MathUtils.smoothstep(d, 3.2, 5)]);
+        this.neurons[fine(d)].add(x, y, z, q, BIG, phase, pid >= 0 ? -(pid + 1) : 1);
+        if (slot >= 0) badges.push([d, x, y, z, q.clone(), BIG, phase, slot]);
+        if (d < 5) {
+          const f = 1 - THREE.MathUtils.smoothstep(d, 3.2, 5);
+          halos.push([d, x, y, z, q.clone(), BIG, phase, pid >= 0 ? -(pid + 1 + Math.min(.979, f * .98)) : f]);
+        }
       }
-      if (d < 4.4 * D && seen(x, y, z, 1.)) this.#branch(2 * x, 2 * y, 2 * z, NODE, fine(d), 2 * D, 4.4 * D, D);
+      if (d < 4.4 * D && seen(x, y, z, 1.)) this.#branch(2 * x, 2 * y, 2 * z, NODE, fine(d), 2 * D, 4.4 * D, D, pid);
       for (let a = 0; a < 3; a++) {
         const px = x + (a === 0 ? 0 : .5), py = y + (a === 1 ? 0 : .5), pz = z + (a === 2 ? 0 : .5);
         const dp = Math.hypot(px - e.x, py - e.y, pz - e.z);
@@ -249,8 +270,45 @@ export class Net {
     }
     halos.sort((a, b) => b[0] - a[0]);
     for (const h of halos.slice(-this.halos.cap)) this.halos.add(...h.slice(1));
+    badges.sort((a, b) => b[0] - a[0]);
+    for (const bg of badges.slice(-this.badges.cap)) this.badges.add(...bg.slice(1));
     this.#far(seen);
     for (const b of this.batches) b.flush();
+  }
+  /** Return the nearest visible partner/team badge or PSNG hub under (ndcX, ndcY), accounting for world twist & bend. */
+  pick(ndcX, ndcY, camera) {
+    const v = this._pickV, tw = this.uniforms.uTwist.value, bd = this.uniforms.uBend.value, br = this.uniforms.uBreath.value;
+    const px = camera.projectionMatrix.elements[0], py = camera.projectionMatrix.elements[5];
+    let best = null, bestD = Infinity;
+    const test = (x, y, z, scale, phase, radiusMul, mode, slot) => {
+      v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+      if (v.z >= -0.02 || -v.z > this.range * 0.92) return;
+      const d = -v.z, r = reach(d), a = tw * r, c = Math.cos(a), s = Math.sin(a);
+      v.set(c * v.x - s * v.y, s * v.x + c * v.y + bd * d * r, v.z).applyMatrix4(camera.projectionMatrix);
+      if (v.z < -1 || v.z > 1) return;
+      const radW = scale * (1 + br * 0.055 * Math.sin(this.time * 0.85 - phase * 6.2832)) * radiusMul;
+      let rx = (radW / d) * px, ry = (radW / d) * py;
+      if (d < this.range * 0.75) { rx = Math.max(rx, 24 / innerWidth); ry = Math.max(ry, 24 / innerHeight); }
+      const dx = (ndcX - v.x) / rx, dy = (ndcY - v.y) / ry;
+      if (dx * dx + dy * dy <= 1 && d < bestD) {
+        bestD = d;
+        best = { mode, slot, dist: d, x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight };
+      }
+    };
+    if ((this.mode === 'partners' || this.mode === 'team') && this.badges.n > 0) {
+      const pos = this.badges.iPos.array, data = this.badges.iData.array;
+      for (let i = 0; i < this.badges.n; i++) {
+        test(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], data[i * 3], data[i * 3 + 1], 0.84 * 1.08, this.mode, Math.round(data[i * 3 + 2]));
+      }
+    }
+    for (const b of this.neurons) {
+      const pos = b.iPos.array, data = b.iData.array;
+      for (let i = 0; i < b.n; i++) {
+        const scale = data[i * 3], ink = data[i * 3 + 2];
+        if (scale > 0.2 && ink > 0.5) test(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], scale, data[i * 3 + 1], 0.90, 'psng', 0);
+      }
+    }
+    return best;
   }
   get triangles() { return this.batches.reduce((s, b) => s + b.n * b.tris, 0); }
 }

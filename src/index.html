@@ -12,8 +12,8 @@
 <div id="loader" aria-hidden="true"><span class="ring"></span><span class="ring"></span><span class="ring"></span><span class="mark">PSNG</span></div>
 <canvas id="net" aria-label="An endless three-dimensional lattice of connected PSNG neurons. The camera flies through it."></canvas>
 <p id="fallback">This world needs WebGL, which this browser has switched off. Try a current version of Chrome, Safari or Firefox.</p>
-<p id="hint"><span class="keys">W A S D to fly, drag to look, Q E to roll, R F for up and down, Shift for speed</span><span class="touch">Drag to look, hold two fingers to fly</span><span class="tilt">Turn your phone to steer, hold a finger down to fly</span></p>
-<form id="panel" inert onsubmit="return false">
+<p id="hint"><span class="keys">W A S D to fly, drag to look, Q E to roll, R F for up and down, Shift for speed, Space for pulse</span><span class="touch">Drag to look, hold two fingers to fly</span><span class="tilt">Turn your phone to steer, hold a finger down to fly</span></p>
+<form id="panel" inert>
   <div id="sliders">
     <div class="row"><label>Speed<input type="range" name="speed" min="0" max="2.5" step=".01"></label><button type="button" class="reset" aria-label="Reset speed">Reset</button></div>
     <div class="row tilt"><label>Phone tilt<input type="range" name="tilt" min="0" max="3" step=".01"></label><button type="button" class="reset" aria-label="Reset phone tilt">Reset</button></div>
@@ -27,6 +27,13 @@
   </div>
   <button type="button" id="reset">Reset all</button>
 </form>
+<div id="modebar"><select id="theme" aria-label="World theme"><option value="native">Native</option><option value="colorful">Colorful</option><option value="partners">PSNG's Partners</option></select></div>
+<aside id="info" role="dialog" aria-labelledby="info-title" aria-hidden="true" inert>
+  <div class="info-head"><h2 id="info-title"></h2><button type="button" id="info-close" aria-label="Close">&times;</button></div>
+  <p id="info-meta"></p>
+  <p id="info-body"></p>
+  <div id="info-links"></div>
+</aside>
 <nav aria-label="Flight controls">
   <button data-mode="film" aria-pressed="true">Cinematic</button>
   <button data-mode="free" aria-pressed="false">Fly yourself</button>

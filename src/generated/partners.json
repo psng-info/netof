@@ -1,0 +1,281 @@
+[
+  {
+    "slug": "alps",
+    "name": "ALPS Foundation",
+    "category": "foundation",
+    "desc": {
+      "de": "Die Schweizer ALPS Foundation fördert evidenzbasierte psychedelische Forschung durch ihre jährliche Konferenz und Summer School, eigene Forschungsprojekte und Unterstützung studentischer Initiativen. Eine Inspiration für die Gründung des PSNG.",
+      "en": "The Swiss ALPS Foundation supports evidence-based psychedelic research through its annual conference and summer school, its own research projects and support for student initiatives. An inspiration for founding the PSNG."
+    },
+    "links": [
+      {
+        "label": {
+          "de": "Website",
+          "en": "Website"
+        },
+        "url": "https://alps.foundation"
+      },
+      {
+        "label": {
+          "de": "Instagram",
+          "en": "Instagram"
+        },
+        "url": "https://www.instagram.com/alps.foundation/"
+      }
+    ],
+    "accent": "#0dadef"
+  },
+  {
+    "slug": "bpsa",
+    "name": "Berlin Psychedelic Science Association (BPSA)",
+    "category": "student-group",
+    "desc": {
+      "de": "Eine Gruppe Berliner Studierender, die psychedelische Wissenschaft an die Hochschulen der Stadt bringt. Ihre Lectures finden gelegentlich in Zusammenarbeit mit dem PSNG statt, und unser erstes eigenes In-Person-Event haben wir zusammen auf die Beine gestellt.",
+      "en": "A group of Berlin students bringing psychedelic science to the city's universities. Their lectures are occasionally held together with the PSNG, and we put on our first in-person event jointly."
+    },
+    "links": [
+      {
+        "label": {
+          "de": "Website",
+          "en": "Website"
+        },
+        "url": "https://bpsa.psng.info"
+      },
+      {
+        "label": {
+          "de": "Instagram",
+          "en": "Instagram"
+        },
+        "url": "https://www.instagram.com/bpsa.berlin/"
+      }
+    ],
+    "accent": "#0debff"
+  },
+  {
+    "slug": "lucys",
+    "name": "Lucys Magazin",
+    "category": "community",
+    "desc": {
+      "de": "Das Magazin des Nachtschatten Verlags über Psychedelika, Bewusstsein, Kultur und Gesundheit – mit ausführlichen, gut recherchierten Hintergrundtexten in der Rubrik Xtra. Lucys lädt die PSNG-Community ausdrücklich ein, eigene Artikel einzureichen, ganz niederschwellig. Die Hefte verteilen wir gelegentlich auch auf unseren Events.",
+      "en": "The Nachtschatten Verlag's magazine on psychedelics, consciousness, culture and health — with long, well-researched in-depth pieces in its Xtra section. Lucys explicitly invites the PSNG community to submit their own articles, with a low barrier to entry. We sometimes hand out copies at our events, too."
+    },
+    "links": [
+      {
+        "label": {
+          "de": "Website",
+          "en": "Website"
+        },
+        "url": "https://www.lucys-magazin.com/"
+      },
+      {
+        "label": {
+          "de": "Instagram",
+          "en": "Instagram"
+        },
+        "url": "https://www.instagram.com/lucys.magazin/"
+      },
+      {
+        "label": {
+          "de": "Artikel einreichen",
+          "en": "Submit an article"
+        },
+        "url": "mailto:info@lucys-magazin.com?subject=Artikel%20aus%20der%20PSNG-Community"
+      }
+    ],
+    "accent": "#e01438"
+  },
+  {
+    "slug": "nachtschatten",
+    "name": "Nachtschatten Verlag",
+    "category": "community",
+    "desc": {
+      "de": "Renommierter deutschsprachiger Fachverlag für psychedelische Wissenschaft, Rauschkultur und Drogenpolitik. Verlegt seit Jahrzehnten fundierte, entstigmatisierte Literatur, darunter das Magazin Lucy's Rausch.",
+      "en": "A respected German-language publisher on psychedelic science, intoxication culture and drug policy. For decades it has published well-founded, destigmatised literature, including the magazine Lucy's Rausch."
+    },
+    "links": [
+      {
+        "label": {
+          "de": "Website",
+          "en": "Website"
+        },
+        "url": "https://nachtschatten.ch/"
+      }
+    ],
+    "accent": "#c7a8ef"
+  },
+  {
+    "slug": "parab",
+    "name": "PARAB – Psychedelic Awareness & Research Association Basel",
+    "category": "student-group",
+    "desc": {
+      "de": "Multidisziplinäre Studierendenorganisation aus Basel und Teil des Swiss Psychedelic Student Network. PARAB bringt Wissen über die therapeutische Anwendung von Psychedelika zu Fachleuten wie Öffentlichkeit – und betreibt gemeinsam mit uns den Medien-Blog.",
+      "en": "A multidisciplinary student organisation from Basel and part of the Swiss Psychedelic Student Network. PARAB brings knowledge about the therapeutic use of psychedelics to professionals and the public alike — and runs the media blog together with us."
+    },
+    "links": [
+      {
+        "label": {
+          "de": "Website",
+          "en": "Website"
+        },
+        "url": "https://parab.ch"
+      },
+      {
+        "label": {
+          "de": "Instagram",
+          "en": "Instagram"
+        },
+        "url": "https://www.instagram.com/psychedelicassociationbasel/"
+      }
+    ],
+    "accent": "#ffd161"
+  },
+  {
+    "slug": "parea",
+    "name": "Psychedelic Access and Research European Alliance (PAREA)",
+    "category": "network",
+    "desc": {
+      "de": "PAREA ist ein gemeinnütziges europäisches Bündnis, das Patientenorganisationen, medizinische Fachgesellschaften, wissenschaftliche Vereinigungen und psychedelische Stiftungen miteinander vernetzt. Ziel ist es, die interdisziplinäre Zusammenarbeit zu fördern und sich für einen gerechten Zugang zu psychedelikagestützten Therapien innerhalb der europäischen Gesundheitssysteme einzusetzen.",
+      "en": "PAREA is a non-profit European alliance bringing together patient organisations, medical associations, scientific societies and psychedelic foundations. It promotes collaboration across disciplines and advocates for equitable access to psychedelic therapies through European healthcare systems."
+    },
+    "links": [
+      {
+        "label": {
+          "de": "Website",
+          "en": "Website"
+        },
+        "url": "https://parea.eu"
+      }
+    ],
+    "accent": "#24c27a"
+  },
+  {
+    "slug": "psychedelia-stiftung",
+    "name": "Psychedelia Stiftung",
+    "category": "foundation",
+    "desc": {
+      "de": "Die Psychedelia-Stiftung fördert den kulturellen, künstlerischen und wissenschaftlichen Austausch zu psychedelischen Erfahrungen. Ihr Ziel: gesellschaftliche Akzeptanz für den wohltuenden Umgang mit veränderten Bewusstseinszuständen – mit Blick auf Sicherheit, Respekt und persönliche Entwicklung.",
+      "en": "The Psychedelia Foundation supports cultural, artistic and scientific exchange around psychedelic experiences. Its aim: social acceptance for a beneficial approach to altered states of consciousness, with an eye on safety, respect and personal development."
+    },
+    "links": [
+      {
+        "label": {
+          "de": "Website",
+          "en": "Website"
+        },
+        "url": "https://psychedelia-stiftung.de/"
+      },
+      {
+        "label": {
+          "de": "Mehr erfahren",
+          "en": "Learn more"
+        },
+        "url": "https://psychedelia-stiftung.de/kontakt/"
+      }
+    ],
+    "accent": "#e0b866"
+  },
+  {
+    "slug": "psychedelic-germany",
+    "name": "Psychedelic Germany",
+    "category": "community",
+    "desc": {
+      "de": "Lebendige Community seit 2021 für akzeptierende Aufklärungsarbeit, Safer Use und Vernetzung rund um Psychedelika – gegen Kriminalisierung, für Bewusstsein.",
+      "en": "A lively community since 2021 for non-judgemental education, safer use and connection around psychedelics — against criminalisation, for awareness."
+    },
+    "links": [
+      {
+        "label": {
+          "de": "Website",
+          "en": "Website"
+        },
+        "url": "https://psychedelic-germany.de"
+      },
+      {
+        "label": {
+          "de": "Telegram",
+          "en": "Telegram"
+        },
+        "url": "https://t.me/psychedelic_germany"
+      }
+    ],
+    "accent": "#5b7bff"
+  },
+  {
+    "slug": "psychedelicare",
+    "name": "PsychedeliCare",
+    "category": "network",
+    "desc": {
+      "de": "Europäische Initiative für die politische Anerkennung psychedelischer Therapien. Vernetzt Organisationen aus über 20 Ländern und setzt sich für einen sicheren, ethisch verantwortungsvollen Regulierungsrahmen ein.",
+      "en": "A European initiative for the political recognition of psychedelic therapies. It connects organisations from more than 20 countries and campaigns for a safe, ethically responsible regulatory framework."
+    },
+    "links": [
+      {
+        "label": {
+          "de": "Website",
+          "en": "Website"
+        },
+        "url": "https://psychedelicare.eu"
+      },
+      {
+        "label": {
+          "de": "Instagram",
+          "en": "Instagram"
+        },
+        "url": "https://www.instagram.com/psychedelicare.eu/"
+      }
+    ],
+    "accent": "#38d6ff"
+  },
+  {
+    "slug": "spsn",
+    "name": "Swiss Psychedelic Student Network (SPSN)",
+    "category": "network",
+    "desc": {
+      "de": "Das SPSN vernetzt die unabhängig organisierten Hochschulgruppen in der Schweiz (ARP, NAPA PALA, PARAB, PROBe, PROOF, PROZ) und veranstaltet jährlich das Schweizer Student Forum.",
+      "en": "The SPSN connects the independently organised university groups in Switzerland (ARP, NAPA PALA, PARAB, PROBe, PROOF, PROZ) and runs the Swiss Student Forum each year."
+    },
+    "links": [
+      {
+        "label": {
+          "de": "Website",
+          "en": "Website"
+        },
+        "url": "https://alps.foundation/swiss-psychedelic-student-network"
+      },
+      {
+        "label": {
+          "de": "Instagram",
+          "en": "Instagram"
+        },
+        "url": "https://www.instagram.com/swisspsychedelicstudentnetwork/"
+      }
+    ],
+    "accent": "#52a8e6"
+  },
+  {
+    "slug": "unepsi",
+    "name": "UNePSI – Italy",
+    "category": "network",
+    "desc": {
+      "de": "Das University Network for Psychedelic Students Italy vernetzt Hochschulgruppen in Italien und unterstützt neue Gruppen bei ihrer Gründung. Im Dezember 2025 fand das erste Italian Psychedelic Students' Gathering statt.",
+      "en": "The University Network for Psychedelic Students Italy connects university groups across Italy and helps new ones get started. The first Italian Psychedelic Students' Gathering took place in December 2025."
+    },
+    "links": [
+      {
+        "label": {
+          "de": "Website",
+          "en": "Website"
+        },
+        "url": "https://www.instagram.com/_unepsi_/"
+      },
+      {
+        "label": {
+          "de": "Instagram",
+          "en": "Instagram"
+        },
+        "url": "https://www.instagram.com/_unepsi_/"
+      }
+    ],
+    "accent": "#2ea899"
+  }
+]

@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import neuronB64 from './generated/neuron.bin';
 import neuronMeta from './generated/neuron.json';
 import inkUrl from './generated/ink.png';
+import partnersUrl from './generated/partners.webp';
+import teamUrl from './generated/team.webp';
+import partnersInfo from './generated/partners.json';
+import teamInfo from './generated/team.json';
 import { Net } from './world.js';
 import { HELIX } from './arms.js';
 import { FlightInput } from './controls.js';
@@ -21,9 +25,14 @@ if (renderer) start();
 
 async function start() {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // shader colours are authored in display space
-  const ink = await new THREE.TextureLoader().loadAsync(inkUrl);
-  ink.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); ink.colorSpace = THREE.NoColorSpace;
-  const net = new Net({ neuronB64, neuronMeta, ink, range: phone ? 5 : 8 });
+  const loader = new THREE.TextureLoader(), maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const [ink, partners, team] = await Promise.all([
+    loader.loadAsync(inkUrl),
+    loader.loadAsync(partnersUrl),
+    __TEAM__ && teamUrl ? loader.loadAsync(teamUrl) : Promise.resolve(null),
+  ]);
+  for (const tex of [ink, partners, team]) { if (tex) { tex.anisotropy = maxAniso; tex.colorSpace = THREE.NoColorSpace; } }
+  const net = new Net({ neuronB64, neuronMeta, ink, partners, team, range: phone ? 5 : 8 });
   const camera = new THREE.PerspectiveCamera(62, 1, .015, 250), u = net.uniforms;
   const world = new THREE.Vector3(), cell = new THREE.Vector3(), look = new THREE.Quaternion();
   const tp = new THREE.Vector3(), tq = new THREE.Quaternion();
@@ -71,6 +80,7 @@ async function start() {
   }
   $('#reset').onclick = () => { for (const r of ranges) put(r, start[r.name]); ranges[0].focus({ focusVisible: false }); };
   mark();
+  $('#panel').addEventListener('submit', e => e.preventDefault());
   $('#tune').onclick = () => {
     const open = $('#panel').toggleAttribute('data-open'); $('#panel').inert = !open; $('#tune').setAttribute('aria-expanded', open);
   };
@@ -96,7 +106,98 @@ async function start() {
     setMode('free'); vel.set(0, 0, 0); spin.set(0, 0, 0);
     glide = { p0: world.clone(), q0: look.clone(), p1: targetP, q1: targetQ, t: 0 };
   };
-  $('#center').onclick = () => center();
+  const THEMES = new Set(__TEAM__ ? ['native', 'colorful', 'partners', 'team'] : ['native', 'colorful', 'partners']);
+  if (__TEAM__) {
+    const opt = document.createElement('option');
+    opt.value = 'team'; opt.textContent = 'PSNG Team';
+    $('#theme').appendChild(opt);
+  }
+  let theme = THEMES.has(params.get('theme')) ? params.get('theme') : 'native';
+  let pinnedHue = params.has('hue') && Number.isFinite(+params.get('hue')) ? +params.get('hue') : null;
+  let surge = null, prismOn = false, aetherOn = false, typed = '', taps = [];
+  const stopInput = () => { input.clear(); vel.set(0, 0, 0); spin.set(0, 0, 0); };
+  const lang = params.get('lang') === 'de' || params.get('lang') === 'en' ? params.get('lang') : (navigator.language?.toLowerCase().startsWith('de') ? 'de' : 'en');
+  const CATS = { network: { de: 'Netzwerk', en: 'Network' }, 'student-group': { de: 'Hochschulgruppe', en: 'Student group' }, foundation: { de: 'Stiftung', en: 'Foundation' }, community: { de: 'Community & Medien', en: 'Community & media' } };
+  const PSNG_INFO = {
+    name: 'Psychedelic Student Network Germany (PSNG)',
+    meta: { de: '450+ Mitglieder · 13+ Städte · Seit März 2026', en: '450+ members · 13+ cities · Since March 2026' },
+    desc: {
+      de: 'Das Psychedelic Student Network Germany (PSNG) ist ein bundesweites Netzwerk von Studierenden an deutschen Hochschulen, die ein gemeinsames Interesse an psychedelischer Wissenschaft verbindet. Unser Ziel ist es, engagierte Studierende zusammenzubringen und eine starke Community aufzubauen, die gemeinsam an einer verantwortungsvollen Zukunft dieses Forschungsfeldes arbeitet.',
+      en: 'The Psychedelic Student Network Germany (PSNG) is a nationwide network of students at German universities who share an interest in psychedelic science. Our aim is to bring committed students together and build a strong community that works towards a responsible future for this field of research.',
+    },
+    links: [
+      { label: { de: 'Website', en: 'Website' }, url: 'https://psng.info' },
+      { label: { de: 'Über uns', en: 'About us' }, url: 'https://psng.info/ueber-uns' },
+    ],
+    accent: '#e82b5c',
+  };
+  const info = $('#info'), infoTitle = $('#info-title'), infoMeta = $('#info-meta'), infoBody = $('#info-body'), infoLinks = $('#info-links');
+  const hideInfo = () => {
+    if (info.contains(document.activeElement)) document.activeElement.blur();
+    info.removeAttribute('data-open'); info.setAttribute('aria-hidden', 'true'); info.inert = true;
+  };
+  const showInfo = (infoMode, slot) => {
+    const item = infoMode === 'psng' ? PSNG_INFO : infoMode === 'team' && __TEAM__ ? teamInfo[slot] : infoMode === 'partners' ? partnersInfo[slot] : null;
+    if (!item) return hideInfo();
+    info.style.setProperty('--accent', item.accent || '#ff6f86');
+    infoTitle.textContent = item.name;
+    infoMeta.textContent = infoMode === 'psng' ? item.meta[lang] : infoMode === 'team' ? [item.roles?.[lang], item.meta?.[lang]].filter(Boolean).join(' · ') : (CATS[item.category]?.[lang] || '');
+    infoBody.textContent = (infoMode === 'team' ? item.bio?.[lang] : item.desc?.[lang]) || '';
+    infoLinks.textContent = '';
+    for (const l of item.links || []) {
+      const a = document.createElement('a');
+      a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.textContent = l.label?.[lang] || l.label?.en || l.url;
+      infoLinks.appendChild(a);
+    }
+    info.inert = false; info.setAttribute('aria-hidden', 'false'); info.setAttribute('data-open', '');
+  };
+  $('#info-close').onclick = hideInfo;
+  let tap = null;
+  const activePtrs = new Set();
+  canvas.addEventListener('pointerdown', e => {
+    activePtrs.add(e.pointerId);
+    if (activePtrs.size > 1) { tap = null; return; }
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    tap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (tap && e.pointerId === tap.id && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 6) tap.moved = true;
+    if (e.buttons === 0 && e.pointerType === 'mouse') {
+      canvas.classList.toggle('can-pick', Boolean(net.pick((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1, camera)));
+    }
+  });
+  canvas.addEventListener('pointerup', e => {
+    activePtrs.delete(e.pointerId);
+    const cur = tap;
+    if (tap && tap.id === e.pointerId) tap = null;
+    if (cur && cur.id === e.pointerId && !cur.moved && performance.now() - cur.t < 450) {
+      const hit = net.pick((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1, camera);
+      if (hit) showInfo(hit.mode, hit.slot); else hideInfo();
+    }
+  });
+  canvas.addEventListener('pointercancel', e => { activePtrs.delete(e.pointerId); tap = null; });
+  const triggerSurge = () => { surge = { t: 0 }; };
+  const setTheme = t => {
+    if (!THEMES.has(t)) return;
+    stopInput(); hideInfo(); canvas.classList.remove('can-pick');
+    theme = t;
+    net.mode = t === 'partners' || t === 'team' ? t : 'native';
+    $('#theme').value = t;
+  };
+  $('#theme').value = theme;
+  for (const ev of ['pointerdown', 'focus']) $('#theme').addEventListener(ev, stopInput);
+  $('#theme').onchange = e => { setTheme(e.target.value); e.target.blur(); };
+  u.uColor.value = theme === 'colorful' ? 1 : 0;
+  u.uHue.value = pinnedHue ?? (((time / 16) % 4) + 4) % 4;
+  net.mode = theme === 'partners' || theme === 'team' ? theme : 'native';
+  $('#center').onclick = () => {
+    const now = performance.now();
+    taps = taps.filter(t => now - t < 1100);
+    taps.push(now);
+    if (taps.length >= 3) { taps = []; aetherOn = !aetherOn; }
+    center();
+  };
   $('#full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
   let idle; const wake = () => {
     document.body.classList.remove('idle'); clearTimeout(idle);
@@ -104,7 +205,17 @@ async function start() {
   };
   for (const e of ['pointermove', 'pointerdown', 'keydown', 'focusin']) addEventListener(e, wake); wake();
   addEventListener('keydown', e => {
-    if (e.code === 'KeyC' && !e.metaKey && !e.ctrlKey && !e.altKey) setMode(mode === 'film' ? 'free' : 'film');
+    if (e.code === 'Escape') { hideInfo(); return; }
+    const tag = e.target?.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'BUTTON' || tag === 'TEXTAREA') return;
+    if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (e.code === 'KeyC') setMode(mode === 'film' ? 'free' : 'film');
+      if (e.code === 'Space' && !e.repeat) { e.preventDefault(); triggerSurge(); }
+      if (e.key && e.key.length === 1) {
+        typed = (typed + e.key.toLowerCase()).slice(-8);
+        if (typed.endsWith('prism')) { prismOn = !prismOn; typed = ''; }
+      }
+    }
   });
 
   const v = new THREE.Vector3(), dq = new THREE.Quaternion(), eu = new THREE.Euler();
@@ -153,6 +264,22 @@ async function start() {
     u.uBreath.value = set.breath; u.uHelix.value = HELIX * set.helix; u.uStrands.value = set.strands; u.uWind.value = set.wind; net.bow = set.bow;
     if (!frozen) u.uBeat.value = (u.uBeat.value + dt * .24 * set.pulse) % 1; u.uGlow.value = Math.min(1, set.pulse * 3);
     u.uTwist.value = set.twist * .16 * Math.sin(time * .11); u.uBend.value = set.twist * .012 * Math.sin(time * .073);
+    const targetColor = theme === 'colorful' ? 1 : 0;
+    u.uColor.value += (targetColor - u.uColor.value) * (frozen ? 1 : 1 - Math.exp(-dt * 2.5));
+    if (Math.abs(targetColor - u.uColor.value) < 1e-4) u.uColor.value = targetColor;
+    u.uHue.value = pinnedHue ?? (((time / 16) % 4) + 4) % 4;
+    const rate = frozen ? 1 : 1 - Math.exp(-dt * 3);
+    u.uPrism.value += ((prismOn ? 1 : 0) - u.uPrism.value) * rate;
+    u.uAether.value += ((aetherOn ? 1 : 0) - u.uAether.value) * rate;
+    if (surge) {
+      surge.t += dt;
+      if (surge.t >= 2.4) { surge = null; u.uSurge.value = 0; }
+      else {
+        const k = surge.t / 2.4;
+        u.uSurge.value = (calm ? .45 : 1) * Math.sin(k * Math.PI) * (1 - .35 * k);
+        u.uSurgeR.value = surge.t * 7.5;
+      }
+    } else u.uSurge.value = 0;
     net.update(camera, cell, time, 1); renderer.render(net.scene, camera);
     if (!document.hidden && real < .25 && !frozen) adapt(real);
   }
@@ -176,7 +303,7 @@ async function start() {
     else if (fast > 500 && dpr < maxDpr) { dpr = Math.min(maxDpr, dpr * 1.1); fast = 0; resize(); }
   }
   canvas.addEventListener('webglcontextlost', e => e.preventDefault());
-  window.psngNet = { net, set, pose, renderer, setMode, center, go: t => { glide = null; clock = time = t; shift.set(0, 0, 0); setMode('film'); blend = 1; },
+  window.psngNet = { net, set, pose, renderer, setMode, setTheme, setHue: h => { pinnedHue = h === null || h === undefined ? null : +h; }, triggerSurge, center, go: t => { glide = null; clock = time = t; shift.set(0, 0, 0); setMode('film'); blend = 1; },
     at: (p, t) => { glide = null; setMode('free'); vel.set(0, 0, 0); world.set(...p); look.setFromRotationMatrix(new THREE.Matrix4().lookAt(world, v.set(...t), camera.up)); },
     renderAt: (p, t, timeSec, beatVal, up) => {
       glide = null; frozen = true; setMode('free'); vel.set(0, 0, 0); spin.set(0, 0, 0);
@@ -187,9 +314,10 @@ async function start() {
       u.uBreath.value = set.breath; u.uHelix.value = HELIX * set.helix; u.uStrands.value = set.strands; u.uWind.value = set.wind; net.bow = set.bow;
       u.uGlow.value = Math.min(1, set.pulse * 3);
       u.uTwist.value = set.twist * .16 * Math.sin(time * .11); u.uBend.value = set.twist * .012 * Math.sin(time * .073);
+      u.uColor.value = theme === 'colorful' ? 1 : 0; u.uHue.value = pinnedHue ?? (((time / 16) % 4) + 4) % 4;
       net.update(camera, cell, time, 1); renderer.render(net.scene, camera);
     },
-    freeze: f => { frozen = f; }, get state() { return { mode, clock, dpr, world: world.toArray(), tris: net.triangles, calls: renderer.info.render.calls }; } };
+    freeze: f => { frozen = f; }, pick: (x, y) => net.pick((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1, camera), showInfo, hideInfo, get state() { return { mode, theme, clock, dpr, world: world.toArray(), tris: net.triangles, badges: net.badges.n, calls: renderer.info.render.calls }; } };
   requestAnimationFrame(ms => { last = ms; frame(ms); document.body.classList.add('ready'); });
   // ?at=x,y,z,tx,ty,tz : start in free flight at a point, looking at a target (for checking views)
   const at = params.get('at')?.split(',').map(Number);
