@@ -48,11 +48,12 @@ async function start() {
   const from = { p: new THREE.Vector3(), q: new THREE.Quaternion() }, shift = new THREE.Vector3();
   pose(clock, world, look);
 
+  const baseFov = () => (innerWidth < innerHeight ? 82 : 62) + (innerWidth < innerHeight ? 10 : 14) * u.uVision.value;
   const maxDpr = Math.min(devicePixelRatio || 1, phone ? 1.5 : 2); let dpr = Math.min(maxDpr, 1.5), slow = 0, fast = 0;
   const resize = () => {
     const w = innerWidth, h = innerHeight; if (!w || !h) return;
     renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
-    camera.aspect = w / h; camera.fov = w < h ? 82 : 62; camera.updateProjectionMatrix();
+    camera.aspect = w / h; camera.fov = baseFov(); camera.updateProjectionMatrix();
   };
   addEventListener('resize', resize); resize();
 
@@ -106,7 +107,7 @@ async function start() {
     setMode('free'); vel.set(0, 0, 0); spin.set(0, 0, 0);
     glide = { p0: world.clone(), q0: look.clone(), p1: targetP, q1: targetQ, t: 0 };
   };
-  const THEMES = new Set(__TEAM__ ? ['native', 'colorful', 'partners', 'team'] : ['native', 'colorful', 'partners']);
+  const THEMES = new Set(__TEAM__ ? ['native', 'colorful', 'partners', 'visionary', 'team'] : ['native', 'colorful', 'partners', 'visionary']);
   if (__TEAM__) {
     const opt = document.createElement('option');
     opt.value = 'team'; opt.textContent = 'PSNG Team';
@@ -189,7 +190,9 @@ async function start() {
   for (const ev of ['pointerdown', 'focus']) $('#theme').addEventListener(ev, stopInput);
   $('#theme').onchange = e => { setTheme(e.target.value); e.target.blur(); };
   u.uColor.value = theme === 'colorful' ? 1 : 0;
+  u.uVision.value = theme === 'visionary' ? 1 : 0;
   u.uHue.value = pinnedHue ?? (((time / 16) % 4) + 4) % 4;
+  camera.fov = baseFov(); camera.updateProjectionMatrix();
   net.mode = theme === 'partners' || theme === 'team' ? theme : 'native';
   $('#center').onclick = () => {
     const now = performance.now();
@@ -267,6 +270,11 @@ async function start() {
     const targetColor = theme === 'colorful' ? 1 : 0;
     u.uColor.value += (targetColor - u.uColor.value) * (frozen ? 1 : 1 - Math.exp(-dt * 2.5));
     if (Math.abs(targetColor - u.uColor.value) < 1e-4) u.uColor.value = targetColor;
+    const targetVision = theme === 'visionary' ? 1 : 0;
+    u.uVision.value += (targetVision - u.uVision.value) * (frozen ? 1 : 1 - Math.exp(-dt * 2.5));
+    if (Math.abs(targetVision - u.uVision.value) < 1e-4) u.uVision.value = targetVision;
+    const nextFov = baseFov();
+    if (Math.abs(nextFov - camera.fov) > 0.02) { camera.fov = nextFov; camera.updateProjectionMatrix(); }
     u.uHue.value = pinnedHue ?? (((time / 16) % 4) + 4) % 4;
     const rate = frozen ? 1 : 1 - Math.exp(-dt * 3);
     u.uPrism.value += ((prismOn ? 1 : 0) - u.uPrism.value) * rate;
@@ -314,7 +322,8 @@ async function start() {
       u.uBreath.value = set.breath; u.uHelix.value = HELIX * set.helix; u.uStrands.value = set.strands; u.uWind.value = set.wind; net.bow = set.bow;
       u.uGlow.value = Math.min(1, set.pulse * 3);
       u.uTwist.value = set.twist * .16 * Math.sin(time * .11); u.uBend.value = set.twist * .012 * Math.sin(time * .073);
-      u.uColor.value = theme === 'colorful' ? 1 : 0; u.uHue.value = pinnedHue ?? (((time / 16) % 4) + 4) % 4;
+      u.uColor.value = theme === 'colorful' ? 1 : 0; u.uVision.value = theme === 'visionary' ? 1 : 0; u.uHue.value = pinnedHue ?? (((time / 16) % 4) + 4) % 4;
+      camera.fov = baseFov(); camera.updateProjectionMatrix();
       net.update(camera, cell, time, 1); renderer.render(net.scene, camera);
     },
     freeze: f => { frozen = f; }, pick: (x, y) => net.pick((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1, camera), showInfo, hideInfo, get state() { return { mode, theme, clock, dpr, world: world.toArray(), tris: net.triangles, badges: net.badges.n, calls: renderer.info.render.calls }; } };

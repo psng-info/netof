@@ -52,7 +52,7 @@ export class Net {
     this.uniforms = {
       uTime: { value: 0 }, uTwist: { value: 0 }, uBend: { value: 0 }, uBreath: { value: 1 }, uFar: { value: range }, uDeep: { value: 55 },
       uHelix: { value: HELIX }, uStrands: { value: 3 }, uWind: { value: 12 }, uBeat: { value: 0 }, uGlow: { value: 1 }, uPx: { value: .001 },
-      uColor: { value: 0 }, uHue: { value: 0 }, uSurge: { value: 0 }, uSurgeR: { value: 0 }, uPrism: { value: 0 }, uAether: { value: 0 },
+      uColor: { value: 0 }, uHue: { value: 0 }, uSurge: { value: 0 }, uSurgeR: { value: 0 }, uPrism: { value: 0 }, uAether: { value: 0 }, uVision: { value: 0 },
       uInk: { value: ink }, uPartners: { value: partners }, uInv: { value: new THREE.Matrix4() }, uRot: { value: new THREE.Matrix4() },
     };
     const mat = (vertexShader, fragmentShader, extra) =>
