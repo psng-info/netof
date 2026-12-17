@@ -12,7 +12,7 @@
 <div id="loader" aria-hidden="true"><span class="ring"></span><span class="ring"></span><span class="ring"></span><span class="mark">PSNG</span></div>
 <canvas id="net" aria-label="An endless three-dimensional lattice of connected PSNG neurons. The camera flies through it."></canvas>
 <p id="fallback">This world needs WebGL, which this browser has switched off. Try a current version of Chrome, Safari or Firefox.</p>
-<p id="hint"><span class="keys">W A S D to fly, drag to look, Q E to roll, R F for up and down, Shift for speed, Space for pulse</span><span class="touch">Drag to look, hold two fingers to fly</span><span class="tilt">Turn your phone to steer, hold a finger down to fly</span></p>
+<p id="hint"><span class="keys"><span class="hk"><span class="kg"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span class="hl">Fly</span></span><span class="hk"><span class="kg"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></span><span class="hl">or Drag to look</span></span><span class="hk"><span class="kg"><kbd>Q</kbd><kbd>E</kbd></span><span class="hl">Roll</span></span><span class="hk"><span class="kg"><kbd>R</kbd><kbd>F</kbd></span><span class="hl">Up / Down</span></span><span class="hk"><span class="kg"><kbd>Shift</kbd></span><span class="hl">Speed</span></span><span class="hk"><span class="kg"><kbd>Space</kbd></span><span class="hl">Pulse</span></span></span><span class="touch">Drag to look · Hold two fingers to fly</span><span class="tilt">Turn phone to steer · Hold a finger to fly</span></p>
 <form id="panel" inert>
   <div id="sliders">
     <div class="row"><label>Speed<input type="range" name="speed" min="0" max="2.5" step=".01"></label><button type="button" class="reset" aria-label="Reset speed">Reset</button></div>
@@ -27,7 +27,7 @@
   </div>
   <button type="button" id="reset">Reset all</button>
 </form>
-<div id="modebar"><select id="theme" aria-label="World theme"><option value="native">Native</option><option value="colorful">Colorful</option><option value="partners">PSNG's Partners</option><option value="visionary">PSNG Visionary</option></select></div>
+<div id="modebar"><select id="theme" aria-label="World theme"><option value="native">Native</option><option value="colorful">Colorful</option><option value="partners">PSNG's Partners</option><option value="visionary">PSNG Visionary</option><option value="noneuclid">Non-Euclidean</option></select></div>
 <aside id="info" role="dialog" aria-labelledby="info-title" aria-hidden="true" inert>
   <div class="info-head"><h2 id="info-title"></h2><button type="button" id="info-close" aria-label="Close">&times;</button></div>
   <p id="info-meta"></p>
@@ -35,11 +35,15 @@
   <div id="info-links"></div>
 </aside>
 <nav aria-label="Flight controls">
-  <button data-mode="film" aria-pressed="true">Cinematic</button>
-  <button data-mode="free" aria-pressed="false">Fly yourself</button>
-  <button id="center" type="button">Center</button>
-  <button id="tune" aria-expanded="false" aria-controls="panel">Shape</button>
-  <button id="full">Fullscreen</button>
+  <div class="nav-group" role="group" aria-label="Flight mode">
+    <button data-mode="film" aria-pressed="true">Cinematic</button>
+    <button data-mode="free" aria-pressed="false">Fly yourself</button>
+  </div>
+  <div class="nav-group" role="group" aria-label="View tools">
+    <button id="center" type="button">Center</button>
+    <button id="tune" aria-expanded="false" aria-controls="panel">Adjust</button>
+    <button id="full">Fullscreen</button>
+  </div>
 </nav>
 <script>/*JS*/</script>
 </body>

@@ -48,7 +48,7 @@ async function start() {
   const from = { p: new THREE.Vector3(), q: new THREE.Quaternion() }, shift = new THREE.Vector3();
   pose(clock, world, look);
 
-  const baseFov = () => (innerWidth < innerHeight ? 82 : 62) + (innerWidth < innerHeight ? 10 : 14) * u.uVision.value;
+  const baseFov = () => (innerWidth < innerHeight ? 82 : 62) + (innerWidth < innerHeight ? 10 : 14) * u.uVision.value + (innerWidth < innerHeight ? 6 : 8) * u.uNonEuclid.value;
   const maxDpr = Math.min(devicePixelRatio || 1, phone ? 1.5 : 2); let dpr = Math.min(maxDpr, 1.5), slow = 0, fast = 0;
   const resize = () => {
     const w = innerWidth, h = innerHeight; if (!w || !h) return;
@@ -68,7 +68,7 @@ async function start() {
     for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === m);
     $('#hint').classList.toggle('on', m === 'free');
   };
-  document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+  document.querySelectorAll('[data-mode]').forEach(b => b.onclick = e => { setMode(b.dataset.mode); if (e.detail) b.blur(); });
   const start = { ...set }, ranges = [...document.querySelectorAll('input[type=range]')];
   const mark = () => { // a slider offers its reset only once it has been moved
     for (const r of ranges) r.closest('.row').classList.toggle('moved', set[r.name] !== start[r.name]);
@@ -107,7 +107,7 @@ async function start() {
     setMode('free'); vel.set(0, 0, 0); spin.set(0, 0, 0);
     glide = { p0: world.clone(), q0: look.clone(), p1: targetP, q1: targetQ, t: 0 };
   };
-  const THEMES = new Set(__TEAM__ ? ['native', 'colorful', 'partners', 'visionary', 'team'] : ['native', 'colorful', 'partners', 'visionary']);
+  const THEMES = new Set(__TEAM__ ? ['native', 'colorful', 'partners', 'visionary', 'noneuclid', 'team'] : ['native', 'colorful', 'partners', 'visionary', 'noneuclid']);
   if (__TEAM__) {
     const opt = document.createElement('option');
     opt.value = 'team'; opt.textContent = 'PSNG Team';
@@ -116,7 +116,9 @@ async function start() {
   let theme = THEMES.has(params.get('theme')) ? params.get('theme') : 'native';
   let pinnedHue = params.has('hue') && Number.isFinite(+params.get('hue')) ? +params.get('hue') : null;
   let surge = null, prismOn = false, aetherOn = false, typed = '', taps = [];
-  const stopInput = () => { input.clear(); vel.set(0, 0, 0); spin.set(0, 0, 0); };
+  let tap = null, suppressPickUntil = 0;
+  const activePtrs = new Set();
+  const stopInput = () => { input.clear(); vel.set(0, 0, 0); spin.set(0, 0, 0); tap = null; activePtrs.clear(); };
   const lang = params.get('lang') === 'de' || params.get('lang') === 'en' ? params.get('lang') : (navigator.language?.toLowerCase().startsWith('de') ? 'de' : 'en');
   const CATS = { network: { de: 'Netzwerk', en: 'Network' }, 'student-group': { de: 'Hochschulgruppe', en: 'Student group' }, foundation: { de: 'Stiftung', en: 'Foundation' }, community: { de: 'Community & Medien', en: 'Community & media' } };
   const PSNG_INFO = {
@@ -154,9 +156,8 @@ async function start() {
     info.inert = false; info.setAttribute('aria-hidden', 'false'); info.setAttribute('data-open', '');
   };
   $('#info-close').onclick = hideInfo;
-  let tap = null;
-  const activePtrs = new Set();
   canvas.addEventListener('pointerdown', e => {
+    if (performance.now() < suppressPickUntil) { tap = null; return; }
     activePtrs.add(e.pointerId);
     if (activePtrs.size > 1) { tap = null; return; }
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -164,7 +165,7 @@ async function start() {
   });
   canvas.addEventListener('pointermove', e => {
     if (tap && e.pointerId === tap.id && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 6) tap.moved = true;
-    if (e.buttons === 0 && e.pointerType === 'mouse') {
+    if (e.buttons === 0 && e.pointerType === 'mouse' && performance.now() >= suppressPickUntil) {
       canvas.classList.toggle('can-pick', Boolean(net.pick((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1, camera)));
     }
   });
@@ -172,6 +173,7 @@ async function start() {
     activePtrs.delete(e.pointerId);
     const cur = tap;
     if (tap && tap.id === e.pointerId) tap = null;
+    if (performance.now() < suppressPickUntil) return;
     if (cur && cur.id === e.pointerId && !cur.moved && performance.now() - cur.t < 450) {
       const hit = net.pick((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1, camera);
       if (hit) showInfo(hit.mode, hit.slot); else hideInfo();
@@ -180,26 +182,33 @@ async function start() {
   canvas.addEventListener('pointercancel', e => { activePtrs.delete(e.pointerId); tap = null; });
   const triggerSurge = () => { surge = { t: 0 }; };
   const setTheme = t => {
+    hideInfo(); stopInput(); suppressPickUntil = performance.now() + 350; canvas.classList.remove('can-pick');
     if (!THEMES.has(t)) return;
-    stopInput(); hideInfo(); canvas.classList.remove('can-pick');
     theme = t;
     net.mode = t === 'partners' || t === 'team' ? t : 'native';
     $('#theme').value = t;
   };
   $('#theme').value = theme;
-  for (const ev of ['pointerdown', 'focus']) $('#theme').addEventListener(ev, stopInput);
-  $('#theme').onchange = e => { setTheme(e.target.value); e.target.blur(); };
+  for (const ev of ['pointerdown', 'focus']) $('#theme').addEventListener(ev, () => {
+    stopInput(); hideInfo(); suppressPickUntil = performance.now() + 350;
+  });
+  const onThemePick = e => { setTheme(e.target.value); e.target.blur(); };
+  $('#theme').addEventListener('input', onThemePick);
+  $('#theme').addEventListener('change', onThemePick);
+  $('#theme').addEventListener('blur', () => { suppressPickUntil = Math.max(suppressPickUntil, performance.now() + 250); });
   u.uColor.value = theme === 'colorful' ? 1 : 0;
   u.uVision.value = theme === 'visionary' ? 1 : 0;
+  u.uNonEuclid.value = theme === 'noneuclid' ? 1 : 0;
   u.uHue.value = pinnedHue ?? (((time / 16) % 4) + 4) % 4;
   camera.fov = baseFov(); camera.updateProjectionMatrix();
   net.mode = theme === 'partners' || theme === 'team' ? theme : 'native';
-  $('#center').onclick = () => {
+  $('#center').onclick = e => {
     const now = performance.now();
     taps = taps.filter(t => now - t < 1100);
     taps.push(now);
     if (taps.length >= 3) { taps = []; aetherOn = !aetherOn; }
     center();
+    if (e.detail) e.currentTarget.blur();
   };
   $('#full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
   let idle; const wake = () => {
@@ -273,6 +282,9 @@ async function start() {
     const targetVision = theme === 'visionary' ? 1 : 0;
     u.uVision.value += (targetVision - u.uVision.value) * (frozen ? 1 : 1 - Math.exp(-dt * 2.5));
     if (Math.abs(targetVision - u.uVision.value) < 1e-4) u.uVision.value = targetVision;
+    const targetNE = theme === 'noneuclid' ? 1 : 0;
+    u.uNonEuclid.value += (targetNE - u.uNonEuclid.value) * (frozen ? 1 : 1 - Math.exp(-dt * 2.5));
+    if (Math.abs(targetNE - u.uNonEuclid.value) < 1e-4) u.uNonEuclid.value = targetNE;
     const nextFov = baseFov();
     if (Math.abs(nextFov - camera.fov) > 0.02) { camera.fov = nextFov; camera.updateProjectionMatrix(); }
     u.uHue.value = pinnedHue ?? (((time / 16) % 4) + 4) % 4;
@@ -322,7 +334,7 @@ async function start() {
       u.uBreath.value = set.breath; u.uHelix.value = HELIX * set.helix; u.uStrands.value = set.strands; u.uWind.value = set.wind; net.bow = set.bow;
       u.uGlow.value = Math.min(1, set.pulse * 3);
       u.uTwist.value = set.twist * .16 * Math.sin(time * .11); u.uBend.value = set.twist * .012 * Math.sin(time * .073);
-      u.uColor.value = theme === 'colorful' ? 1 : 0; u.uVision.value = theme === 'visionary' ? 1 : 0; u.uHue.value = pinnedHue ?? (((time / 16) % 4) + 4) % 4;
+      u.uColor.value = theme === 'colorful' ? 1 : 0; u.uVision.value = theme === 'visionary' ? 1 : 0; u.uNonEuclid.value = theme === 'noneuclid' ? 1 : 0; u.uHue.value = pinnedHue ?? (((time / 16) % 4) + 4) % 4;
       camera.fov = baseFov(); camera.updateProjectionMatrix();
       net.update(camera, cell, time, 1); renderer.render(net.scene, camera);
     },

@@ -10,7 +10,7 @@ const smooth = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 const RAND = Float32Array.from({ length: 997 }, (_, i) => { const s = Math.sin(i * 127.1 + 3.7) * 43758.5453; return s - Math.floor(s); });
 // beyond the range: corridors this close to the eye go on, out to END cells, every ring up to THIN cells,
 // then fewer and fewer (every 2nd, 4th, 8th ... by world index), so far rings stay apart on screen
-const WIDE = 6.5, END = 120, THIN = 12;
+const WIDE = 13.5, END = 120, THIN = 12;
 const reach = d => d < 8 ? d : 8 + 6 * Math.tanh((d - 8) / 6); // as in shaders.js
 const level = n => n === 0 ? 31 : 31 - Math.clz32(n & -n);        // how many times n halves evenly
 const AXES = [                       // rotate local +z onto x, y, z
@@ -50,9 +50,9 @@ export class Net {
     this.scene = new THREE.Scene(); this.range = range; this.mode = 'native';
     this.partnersTex = partners; this.teamTex = team;
     this.uniforms = {
-      uTime: { value: 0 }, uTwist: { value: 0 }, uBend: { value: 0 }, uBreath: { value: 1 }, uFar: { value: range }, uDeep: { value: 55 },
+      uTime: { value: 0 }, uTwist: { value: 0 }, uBend: { value: 0 }, uBreath: { value: 1 }, uFar: { value: range }, uDeep: { value: 72 },
       uHelix: { value: HELIX }, uStrands: { value: 3 }, uWind: { value: 12 }, uBeat: { value: 0 }, uGlow: { value: 1 }, uPx: { value: .001 },
-      uColor: { value: 0 }, uHue: { value: 0 }, uSurge: { value: 0 }, uSurgeR: { value: 0 }, uPrism: { value: 0 }, uAether: { value: 0 }, uVision: { value: 0 },
+      uColor: { value: 0 }, uHue: { value: 0 }, uSurge: { value: 0 }, uSurgeR: { value: 0 }, uPrism: { value: 0 }, uAether: { value: 0 }, uVision: { value: 0 }, uNonEuclid: { value: 0 },
       uInk: { value: ink }, uPartners: { value: partners }, uInv: { value: new THREE.Matrix4() }, uRot: { value: new THREE.Matrix4() },
     };
     const mat = (vertexShader, fragmentShader, extra) =>
@@ -85,7 +85,7 @@ export class Net {
     this.tick = 0; this.row = new Float32Array(20); this.weights = new Float32Array(NODE.length);
     this.halos = new Batch(haloGeometry(), halo, 900, 1);
     this.badges = new Batch(badgeGeometry(), mat(S.badgeVert, S.badgeFrag, { transparent: true, depthWrite: false }), 1500, 2);
-    this.far = new Batch(helixGeometry({ seg: 48, sides: 3, strands: 1 }), helix, 12000, 0);
+    this.far = new Batch(helixGeometry({ seg: 48, sides: 3, strands: 1 }), helix, 28000, 0);
     this.batches = [...this.neurons, this.badges, ...this.rings, this.far, ...this.arms, this.halos];
     for (const b of this.batches) this.scene.add(b.mesh);
 
@@ -188,16 +188,17 @@ export class Net {
     const e = [this.eye.x, this.eye.y, this.eye.z], c = [this.cell.x, this.cell.y, this.cell.z], R = this.range, b = this.far, p = [0, 0, 0];
     for (let a = 0; a < 3; a++) {
       const b1 = (a + 1) % 3, b2 = (a + 2) % 3;
-      for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
-        const lat = Math.hypot(i + .5 - e[b1], j + .5 - e[b2]), side = 1 - smooth(lat, 5.0, WIDE);
+      for (let i = -13; i <= 13; i++) for (let j = -13; j <= 13; j++) {
+        const lat = Math.hypot(i + .5 - e[b1], j + .5 - e[b2]), side = 1 - smooth(lat, 8.5, WIDE);
         if (side <= 0) continue;
         p[b1] = i + .5; p[b2] = j + .5;
-        const skip = Math.sqrt(Math.max(R * R - lat * lat, 0)), thin = lat < 3 ? THIN : 9;
-        for (const s of [-1, 1]) for (let t = Math.max(1, Math.floor(skip)); t <= END; t++) {
+        const maxT = lat <= 6.5 ? END : 42;
+        const skip = Math.sqrt(Math.max(R * R - lat * lat, 0)), thin = lat < 3.5 ? THIN : lat < 7.5 ? 10 : 8;
+        for (const s of [-1, 1]) for (let t = Math.max(1, Math.floor(skip)); t <= maxT; t++) {
           const n = s > 0 ? Math.floor(e[a]) + t : Math.ceil(e[a]) - t, along = n - e[a], d = Math.hypot(along, lat);
-          if (d < R || d > END) continue;
+          if (d < R || d > maxT) continue;
           const keep = 1 - smooth(2 * Math.log2(d / thin), level(n + c[a]), level(n + c[a]) + 1);
-          const fade = side * keep * (1 - smooth(d, END * .7, END));
+          const fade = side * keep * (1 - smooth(d, maxT * .7, maxT));
           if (fade < .02) continue;
           p[a] = n;
           if (!seen(p[0], p[1], p[2], .5)) continue;
@@ -216,11 +217,12 @@ export class Net {
     const e = camera.position, f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
     const tanV = Math.tan(camera.fov * Math.PI / 360), half = Math.atan(tanV * Math.hypot(1, camera.aspect));
-    const sinH = Math.sin(half), cosH = Math.cos(half), bend = Math.abs(this.uniforms.uBend.value);
+    const ne = this.uniforms.uNonEuclid.value;
+    const sinH = Math.sin(half + ne * 0.14), cosH = Math.cos(half + ne * 0.14), bend = Math.abs(this.uniforms.uBend.value);
     const seen = (x, y, z, r) => {            // view cone, unaffected by the twist
       const dx = x - e.x, dy = y - e.y, dz = z - e.z, along = dx * f.x + dy * f.y + dz * f.z;
       const across = Math.sqrt(Math.max(dx * dx + dy * dy + dz * dz - along * along, 0));
-      return across * cosH - along * sinH < r + bend * along * reach(Math.abs(along));
+      return across * cosH - along * sinH < r + bend * along * reach(Math.abs(along)) + ne * (2.0 + Math.abs(along) * 0.18);
     };
     for (const b of this.batches) b.n = 0;
     this.uniforms.uPartners.value = this.mode === 'team' && this.teamTex ? this.teamTex : this.partnersTex;
@@ -278,13 +280,33 @@ export class Net {
   /** Return the nearest visible partner/team badge or PSNG hub under (ndcX, ndcY), accounting for world twist & bend. */
   pick(ndcX, ndcY, camera) {
     const v = this._pickV, tw = this.uniforms.uTwist.value, bd = this.uniforms.uBend.value, br = this.uniforms.uBreath.value;
+    const ne = this.uniforms.uNonEuclid.value, tNow = this.uniforms.uTime.value;
     const px = camera.projectionMatrix.elements[0], py = camera.projectionMatrix.elements[5];
     let best = null, bestD = Infinity;
     const test = (x, y, z, scale, phase, radiusMul, mode, slot) => {
       v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
       if (v.z >= -0.02 || -v.z > this.range * 0.92) return;
       const d = -v.z, r = reach(d), a = tw * r, c = Math.cos(a), s = Math.sin(a);
-      v.set(c * v.x - s * v.y, s * v.x + c * v.y + bd * d * r, v.z).applyMatrix4(camera.projectionMatrix);
+      let vx = c * v.x - s * v.y, vy = s * v.x + c * v.y + bd * d * r;
+      if (ne > 0) {
+        const sm = Math.min(Math.max(d / 1.8, 0), 1);
+        const tn = 0.28 * (sm * sm * (3 - 2 * sm)) + 0.72 * (r / 14);
+        const sad = (0.38 * Math.sin(r * 0.30 - tNow * 0.42) + 0.18 * Math.cos(tNow * 0.23)) * tn;
+        const lt = (0.50 * Math.log(1 + r * 0.45) + 0.24 * Math.sin(r * 0.24 - tNow * 0.31)) * tn;
+        let qx = vx * Math.exp(sad), qy = vy * Math.exp(-sad);
+        const lc = Math.cos(lt), ls = Math.sin(lt);
+        const rxn = lc * qx - ls * qy, ryn = ls * qx + lc * qy;
+        const dn = Math.max(d, 0.65); let sx = rxn / dn, sy = ryn / dn;
+        const sl = Math.hypot(sx, sy);
+        if (sl > 1e-4) {
+          const fk = Math.min(Math.max(sl * 0.85, 1e-4), 2.1);
+          const sc = 1 + (0.5 * (Math.exp(fk) - Math.exp(-fk)) / fk - 1) * tn * 0.58;
+          sx *= sc; sy *= sc;
+        }
+        vx += (sx * dn + 0.11 * Math.sin(tNow * 0.26) * d * tn - vx) * ne;
+        vy += (sy * dn - 0.08 * Math.cos(tNow * 0.19) * d * tn - vy) * ne;
+      }
+      v.set(vx, vy, v.z).applyMatrix4(camera.projectionMatrix);
       if (v.z < -1 || v.z > 1) return;
       const radW = scale * (1 + br * 0.055 * Math.sin(this.time * 0.85 - phase * 6.2832)) * radiusMul;
       let rx = (radW / d) * px, ry = (radW / d) * py;

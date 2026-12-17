@@ -1,4 +1,5 @@
 const LOOK_SENSITIVITY = 0.0028;
+const KEY_LOOK_SPEED = 1.45;
 const WHEEL_SENSITIVITY = 0.0025;
 const WHEEL_DECAY = 6;
 const WHEEL_EPSILON = 1e-4;
@@ -112,15 +113,17 @@ export class FlightInput {
       };
     }
 
+    const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.25) : 0;
+
     const x =
-      (this.#hasAnyKey('KeyD', 'ArrowRight') ? 1 : 0) -
-      (this.#hasAnyKey('KeyA', 'ArrowLeft') ? 1 : 0);
+      (this.#keys.has('KeyD') ? 1 : 0) -
+      (this.#keys.has('KeyA') ? 1 : 0);
     const y =
       (this.#keys.has('KeyR') ? 1 : 0) -
       (this.#keys.has('KeyF') ? 1 : 0);
     const keyZ =
-      (this.#hasAnyKey('KeyW', 'ArrowUp') ? 1 : 0) -
-      (this.#hasAnyKey('KeyS', 'ArrowDown') ? 1 : 0);
+      (this.#keys.has('KeyW') ? 1 : 0) -
+      (this.#keys.has('KeyS') ? 1 : 0);
 
     const touchZ = this.#getTouchPointers().length >= 2 ? this.#touchSpeed : 0;
     const z = clamp(keyZ + touchZ + this.#wheelImpulse, -1, 1);
@@ -130,8 +133,17 @@ export class FlightInput {
       (this.#keys.has('KeyQ') ? 1 : 0);
     const boost = this.#hasAnyKey('ShiftLeft', 'ShiftRight');
 
-    const yaw = this.#lookYaw;
-    const pitch = this.#lookPitch;
+    const keyYaw =
+      ((this.#keys.has('ArrowLeft') ? 1 : 0) - (this.#keys.has('ArrowRight') ? 1 : 0)) *
+      KEY_LOOK_SPEED *
+      safeDt;
+    const keyPitch =
+      ((this.#keys.has('ArrowUp') ? 1 : 0) - (this.#keys.has('ArrowDown') ? 1 : 0)) *
+      KEY_LOOK_SPEED *
+      safeDt;
+
+    const yaw = this.#lookYaw + keyYaw;
+    const pitch = this.#lookPitch + keyPitch;
     this.#lookYaw = 0;
     this.#lookPitch = 0;
 
@@ -156,13 +168,10 @@ export class FlightInput {
 
     this.#hadInput = false;
 
-    if (this.#wheelImpulse !== 0) {
-      const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.25) : 0;
-      if (safeDt > 0) {
-        this.#wheelImpulse *= Math.exp(-WHEEL_DECAY * safeDt);
-        if (Math.abs(this.#wheelImpulse) < WHEEL_EPSILON) {
-          this.#wheelImpulse = 0;
-        }
+    if (this.#wheelImpulse !== 0 && safeDt > 0) {
+      this.#wheelImpulse *= Math.exp(-WHEEL_DECAY * safeDt);
+      if (Math.abs(this.#wheelImpulse) < WHEEL_EPSILON) {
+        this.#wheelImpulse = 0;
       }
     }
 
